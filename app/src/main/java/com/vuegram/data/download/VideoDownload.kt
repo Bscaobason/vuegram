@@ -105,7 +105,7 @@ object VideoDownload {
                 if (!source.exists() || source.length() <= 0) throw IOException("The downloaded file is empty.")
                 if (total > 0 && source.length() < total) throw IOException("The downloaded file is incomplete.")
                 val name = fileNameFor(item.title, item.messageId)
-                val location = export(app, source, name)
+                val location = export(app, source, name).second
                 main.post { onDone(name, location) }
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
