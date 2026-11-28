@@ -6,15 +6,15 @@ import java.util.Locale
 
 /**
  * The language VueGram shows, chosen in Settings: the TV's own language by default, or one of [SUPPORTED]. Applied by
- * wrapping the base context of the application and of each activity, so text, dates and the reading direction
- * (right-to-left for Arabic, Hebrew and Persian) all follow it. Changing it restarts VueGram.
+ * wrapping the base context of the application and of each activity, so text and dates follow it.
+ * Changing it restarts VueGram.
  */
 object AppLanguage {
     private const val PREFS = "settings"
     private const val KEY = "language"
 
     /** The languages VueGram is translated into, as BCP 47 tags, in the order Settings lists them. */
-    val SUPPORTED = listOf("en", "zh-CN", "zh-TW", "es", "pt-BR", "ru", "ar", "he", "hi", "id", "fa", "tr")
+    val SUPPORTED = listOf("en", "vi")
 
     /** The chosen tag, or "" for the TV's own language. */
     fun get(context: Context): String =

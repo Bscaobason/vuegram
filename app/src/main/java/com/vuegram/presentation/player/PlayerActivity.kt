@@ -192,6 +192,7 @@ class PlayerActivity : FragmentActivity() {
         styleSubtitles()
 
         startPlayer(startAtMs, softwareFirst = false)
+        prefetchNext()
         setUpControls()
 
         handler.post(tick)
@@ -373,12 +374,22 @@ class PlayerActivity : FragmentActivity() {
     /**
      * A buffer sized for 1 GB TVs. Media3's default keeps 50 seconds, up to about 130 MB, which a high-bitrate video
      * fills; the stream comes from this TV (TDLib downloads it), so 15 to 30 seconds, at most 32 MB, is plenty.
+     * With Settings › Faster streaming on, the buffer grows to 30 to 60 seconds and 64 MB: fewer stalls on a
+     * slow connection, at the cost of RAM a 1 GB TV may not have to spare.
      */
-    private fun smallBuffer() = DefaultLoadControl.Builder()
-        .setBufferDurationsMs(15_000, 30_000, 1_500, 3_000)
-        .setTargetBufferBytes(32 * 1024 * 1024)
-        .setPrioritizeTimeOverSizeThresholds(false)
-        .build()
+    private fun smallBuffer() = if (AppSettings.fastStreaming) {
+        DefaultLoadControl.Builder()
+            .setBufferDurationsMs(30_000, 60_000, 2_500, 5_000)
+            .setTargetBufferBytes(64 * 1024 * 1024)
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .build()
+    } else {
+        DefaultLoadControl.Builder()
+            .setBufferDurationsMs(15_000, 30_000, 1_500, 3_000)
+            .setTargetBufferBytes(32 * 1024 * 1024)
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .build()
+    }
 
     /**
      * Builds the player and starts the video at [atMs]. Decoder fallback lets Media3 move on to the next decoder when
@@ -571,7 +582,17 @@ class PlayerActivity : FragmentActivity() {
         triedSoftware = false
         refreshQueue()
         load(resumeMs)
+        prefetchNext()
         showOverlay()
+    }
+
+    /**
+     * With Faster streaming on, warms up the next video in the queue while this one plays. Off by
+     * default: the warm-up downloads bytes the viewer may never watch.
+     */
+    private fun prefetchNext() {
+        if (!AppSettings.fastStreaming) return
+        TdStreamServer.prefetchFirst(queue.firstOrNull()?.fileId)
     }
 
     private fun cancelUpNext() {

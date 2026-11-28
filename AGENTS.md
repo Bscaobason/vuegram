@@ -29,7 +29,9 @@ Notes for coding agents working on VueGram. People should start with `README.md`
   turns on Settings › Show people; bots and deleted accounts are never listed. Secret chats are never shown.
 - **New behaviour is off by default** and turned on in Settings, like Show people and Show messages.
 - **Streams are not storage.** Whatever TdStreamServer downloads is deleted on return from the player, on the next
-  video and once per process at start (`clearVideoCacheOnce`). Keep it that way.
+  video and once per process at start (`clearVideoCacheOnce`). Keep it that way. The one exception is an explicit
+  offline download (`VideoDownload`): it copies a finished file out of TDLib's cache to Downloads/VueGram, and only
+  that exported copy survives. Never keep a streamed video by skipping the delete.
 - **No bots or third-party servers** for playback, and no analytics or crash reporting services. The crash log stays
   on the TV. Nothing is backed up by Android (`allowBackup="false"`, `res/xml/data_extraction_rules.xml`): the TDLib
   session and API keys must never leave the TV.

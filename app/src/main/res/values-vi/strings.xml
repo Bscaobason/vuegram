@@ -1,0 +1,289 @@
+<resources>
+    <string name="auth_phone_hint">Số điện thoại</string>
+    <string name="auth_code_hint">Mã đăng nhập</string>
+    <string name="auth_password_hint">Mật khẩu 2FA</string>
+    <string name="auth_api_id_hint">ID API Telegram</string>
+    <string name="auth_api_hash_hint">Hash API Telegram</string>
+    <string name="auth_qr_button">Đăng nhập bằng mã QR</string>
+    <string name="auth_qr_title">Quét để đăng nhập</string>
+    <string name="auth_qr_steps">1.  Mở Telegram trên điện thoại\n2.  Vào Cài đặt › Thiết bị\n3.  Nhấn Thêm thiết bị (Liên kết thiết bị máy tính ở bản cũ) rồi hướng camera vào mã này</string>
+    <string name="auth_qr_description">Mã QR để đăng nhập Telegram trên điện thoại</string>
+    <string name="auth_code_title">Nhập mã đăng nhập</string>
+    <string name="auth_password_title">Nhập mật khẩu xác minh 2 bước</string>
+    <string name="auth_bad_keys">Telegram không chấp nhận ID và hash API này. Kiểm tra lại trên my.telegram.org (API development tools), rồi nhập lại.</string>
+    <string name="auth_change_keys">Nhập lại API keys</string>
+    <string name="auth_blocked_email">Telegram yêu cầu email đăng nhập trước khi gửi mã. Hãy đăng nhập bằng mã QR: cách này không cần email.</string>
+    <string name="auth_blocked_sms_fee">Telegram yêu cầu SMS trả phí cho số này. Hãy đăng nhập bằng mã QR: miễn phí và không cần SMS.</string>
+
+
+    <string name="library_title">Kênh của bạn</string>
+    <string name="library_empty">Chưa có nhóm hay kênh nào</string>
+    <string name="kind_channel">Kênh</string>
+    <string name="kind_group">Nhóm</string>
+    <string name="chat_empty">Không có video trong đoạn chat này</string>
+    <string name="no_player">Không tìm thấy trình phát video</string>
+    <string name="press_back_again">Nhấn Back lần nữa để thoát</string>
+
+    <string name="section_continue">Xem tiếp</string>
+    <string name="section_chats">Kênh &amp; nhóm</string>
+    <string name="continue_sub">%1$s  ·  %2$s</string>
+    <string name="resuming_at">Tiếp tục từ %1$s</string>
+    <string name="watched_badge">✓ Đã xem</string>
+    <string name="meta_watched">Đã xem</string>
+    <plurals name="meta_left">
+        <item quantity="one">%1$d phút</item>
+        <item quantity="other">%1$d phút</item>
+    </plurals>
+    <string name="meta_stopped_at">Dừng ở %1$s</string>
+
+    <string name="search_chat_hint">Tìm trong kênh này</string>
+    <string name="search_all_hint">Tìm trong tất cả kênh</string>
+    <string name="search_all_title">Tìm trong tất cả kênh</string>
+    <string name="search_all_kind">Nhóm &amp; kênh</string>
+    <string name="chat_searching">Đang tìm…</string>
+    <string name="search_no_results">Không có video nào khớp với “%1$s”</string>
+
+    <string name="hidden_title">Kênh đã ẩn</string>
+    <plurals name="hidden_sub">
+        <item quantity="one">%1$d kênh đã ẩn  ·  Nhấn OK để hiện hoặc ẩn  ·  giữ OK trên kênh để bỏ ẩn</item>
+        <item quantity="other">%1$d kênh đã ẩn  ·  Nhấn OK để hiện hoặc ẩn  ·  giữ OK trên một kênh để bỏ ẩn</item>
+    </plurals>
+    <string name="hidden_kind">%1$s  ·  đã ẩn  ·  giữ OK để bỏ ẩn</string>
+    <string name="hidden_card_show">Hiện kênh đã ẩn</string>
+    <string name="hidden_card_hide">Ẩn kênh đã ẩn</string>
+    <string name="section_pinned">Đã ghim</string>
+    <string name="pinned_kind">%1$s  ·  đã ghim</string>
+    <string name="menu_pin">Ghim lên đầu</string>
+    <string name="menu_unpin">Bỏ ghim</string>
+    <string name="menu_hide">Ẩn khỏi VueGram</string>
+    <string name="menu_unhide">Hiện lại trong VueGram</string>
+    <string name="menu_mark_watched">Đánh dấu đã xem</string>
+    <string name="menu_mark_unwatched">Đánh dấu chưa xem</string>
+    <string name="menu_play_mpv">Phát bằng mpv</string>
+    <string name="menu_from_start">Phát từ đầu</string>
+    <string name="menu_download">Tải về để xem ngoại tuyến</string>
+    <string name="download_running">Đã có một lượt tải khác đang chạy.</string>
+    <string name="download_progress">Đang tải %1$s trên %2$s…</string>
+    <string name="download_unknown_size">Đang tải…</string>
+    <string name="download_saved">Đã lưu vào %1$s</string>
+    <string name="download_failed">Tải về thất bại: %1$s</string>
+    <string name="player_seek_label">%1$s  ·  %2$s</string>
+    <string name="player_cannot_play">Định dạng video này không phát được ở đây, và mpv chưa được cài.</string>
+    <string name="player_stream_error_title">Video đã ngừng tải</string>
+    <string name="close_player">Đóng</string>
+    <string name="player_opening_mpv">Đang mở video này bằng mpv…</string>
+    <string name="no_mpv">mpv chưa được cài: phát ở đây thay thế</string>
+    <string name="menu_remove">Xóa khỏi Xem tiếp</string>
+    <string name="menu_cancel">Hủy</string>
+
+    <string name="update_pill">Cập nhật lên %1$s</string>
+    <string name="update_title">Đã có VueGram %1$s (bạn đang dùng %2$s)</string>
+    <string name="update_no_notes">Đã có phiên bản mới của VueGram.</string>
+    <string name="update_now">Cập nhật</string>
+    <string name="update_later">Để sau</string>
+    <string name="update_permission_title">Cho phép VueGram cài đặt bản cập nhật</string>
+    <string name="update_permission_message">Android chỉ hỏi một lần. Ở màn hình tiếp theo, bật “Cho phép từ nguồn này” cho VueGram, nhấn Back, rồi chọn Cập nhật lại.</string>
+    <string name="update_open_settings">Mở cài đặt</string>
+    <string name="update_no_settings">TV này không có màn hình “Cài đặt ứng dụng không xác định” cho VueGram.</string>
+    <string name="update_downloading_title">Đang tải VueGram %1$s</string>
+    <string name="update_downloading">Đang kiểm tra với mã checksum của bản phát hành và khóa ký của VueGram…</string>
+    <string name="update_installing">Đang chuyển bản cập nhật cho Android…</string>
+    <string name="update_failed_title">Không cài được bản cập nhật</string>
+    <string name="update_install_failed">Không cài được bản cập nhật: %1$s</string>
+
+    <string name="kind_person">Người</string>
+    <string name="kind_saved">Tin nhắn đã lưu</string>
+    <string name="section_all_chats">Đoạn chat của bạn</string>
+    <string name="search_messages_hint">Tìm trong đoạn chat này</string>
+    <string name="feed_empty">Không có tin nhắn trong đoạn chat này</string>
+    <string name="feed_photo">Ảnh</string>
+    <string name="feed_video">Video</string>
+    <string name="photo_meta">%1$s  ·  %2$d trên %3$d  ·  trái/phải để xem thêm</string>
+    <string name="photo_failed">Không tải được ảnh này.</string>
+
+    <string name="action_retry">Thử lại</string>
+    <plurals name="error_slow_down">
+        <item quantity="one">Telegram yêu cầu VueGram chậm lại. Thử lại sau %1$d giây.</item>
+        <item quantity="other">Telegram yêu cầu VueGram chậm lại. Thử lại sau %1$d giây.</item>
+    </plurals>
+    <string name="error_network">Không kết nối được Telegram. Kiểm tra mạng của TV rồi thử lại.</string>
+    <string name="error_other">Telegram báo: %1$s</string>
+    <string name="connection_connecting">Đang kết nối…</string>
+    <string name="connection_updating">Đang cập nhật…</string>
+    <string name="connection_waiting">Đang chờ mạng…</string>
+
+    <string name="settings_title">Cài đặt</string>
+    <string name="settings_on">Bật</string>
+    <string name="settings_off">Tắt</string>
+    <string name="settings_people">Hiện mọi người</string>
+    <string name="settings_people_summary">Liệt kê cả đoạn chat riêng với mọi người và Tin nhắn đã lưu, không chỉ nhóm và kênh.</string>
+    <string name="settings_messages">Hiện tin nhắn</string>
+    <string name="settings_messages_summary">Đoạn chat hiện mọi tin nhắn (chữ, ảnh, video và tệp), không chỉ video.</string>
+    <string name="settings_update">Kiểm tra cập nhật</string>
+    <string name="settings_update_summary">Bạn đang dùng VueGram %1$s. Tìm phiên bản mới hơn trên GitHub.</string>
+    <string name="settings_update_checking">Đang kiểm tra GitHub để tìm VueGram mới hơn…</string>
+    <string name="settings_update_latest">VueGram %1$s đã là phiên bản mới nhất.</string>
+    <string name="settings_crash">Báo cáo lỗi gần nhất</string>
+    <string name="settings_crash_summary">VueGram đã đóng bất ngờ vào %1$s. Nhấn OK để xem chuyện gì đã xảy ra (chỉ lưu trên TV này).</string>
+    <string name="settings_crash_delete">Xóa báo cáo</string>
+    <string name="settings_logout">Đăng xuất</string>
+    <string name="settings_logout_summary">Đăng xuất TV này khỏi Telegram.</string>
+    <string name="settings_logout_confirm">TV này sẽ được đăng xuất khỏi Telegram, lịch sử xem, kênh đã ghim và kênh đã ẩn sẽ bị xóa khỏi TV. Cài đặt vẫn giữ nguyên; để đăng nhập lại, quét mã QR mới.</string>
+
+    <string name="settings_language">Ngôn ngữ</string>
+    <string name="settings_language_summary">VueGram dùng ngôn ngữ của TV, hoặc ngôn ngữ bạn chọn ở đây.</string>
+    <string name="settings_language_system">Ngôn ngữ của TV</string>
+
+    <string name="label_video_message">Tin nhắn video</string>
+    <string name="label_gif">GIF</string>
+    <string name="label_file">📄 %1$s</string>
+    <string name="label_file_unnamed">📄 Tệp</string>
+    <string name="label_audio">🎵 %1$s</string>
+    <string name="label_audio_unnamed">🎵 Âm thanh</string>
+    <string name="label_voice">🎤 Tin nhắn thoại</string>
+    <string name="label_sticker">Nhãn dán %1$s</string>
+    <string name="label_poll">📊 %1$s</string>
+    <string name="label_location">📍 Vị trí</string>
+    <string name="label_contact">👤 %1$s</string>
+    <string name="error_unknown">Lỗi không xác định</string>
+    <string name="error_unexpected">Phản hồi bất ngờ từ Telegram</string>
+    <string name="error_load_chats">Không tải được đoạn chat của bạn</string>
+
+    <string name="auth_logging_out">Đang đăng xuất…</string>
+    <string name="stream_channel">Đang phát trực tuyến</string>
+    <string name="stream_notification">Đang phát trực tuyến một video</string>
+
+    <string name="onboarding_step">Bước %1$d trên %2$d</string>
+    <string name="onboarding_wait">Chờ một chút…</string>
+    <string name="onboarding_ready">Xong rồi</string>
+    <string name="onboarding_welcome_title">Chào mừng đến với VueGram</string>
+    <string name="onboarding_welcome_body">Các kênh và nhóm Telegram của bạn, trên màn hình lớn. Cài đặt mất khoảng hai phút: API keys Telegram của bạn, rồi quét mã QR bằng điện thoại.</string>
+    <string name="onboarding_get_started">Bắt đầu</string>
+    <string name="onboarding_language">Ngôn ngữ: %1$s</string>
+    <string name="onboarding_keys_title">API keys Telegram của bạn</string>
+    <string name="onboarding_keys_body">VueGram kết nối Telegram bằng API ID và hash của riêng bạn. Chúng miễn phí: trên my.telegram.org, đăng nhập bằng số điện thoại, mở API development tools và tạo một app (tên gì cũng được). Rồi gửi hai giá trị đó sang TV này.</string>
+    <string name="onboarding_keys_qr_caption">Quét bằng camera điện thoại. Một trang sẽ mở ra để bạn lấy keys và gửi sang TV này. Điện thoại phải dùng chung Wi-Fi với TV.</string>
+    <string name="onboarding_type_keys">Nhập bằng điều khiển</string>
+    <string name="onboarding_send_from_phone">Gửi từ điện thoại của tôi</string>
+    <string name="onboarding_continue">Tiếp tục</string>
+    <string name="onboarding_error_api_id">API ID là một con số, ví dụ 1234567.</string>
+    <string name="onboarding_error_api_hash">API hash gồm 32 ký tự chữ và số (0–9 và a–f).</string>
+    <string name="onboarding_qr_caption">Mã tự làm mới cho đến khi bạn quét.</string>
+    <string name="onboarding_use_phone">Dùng số điện thoại thay thế</string>
+    <string name="onboarding_phone_title">Số điện thoại của bạn</string>
+    <string name="onboarding_phone_body">Kèm mã quốc gia, ví dụ +1 555 123 4567. Telegram sẽ gửi mã để bạn đăng nhập.</string>
+    <string name="onboarding_send_code">Gửi mã</string>
+    <string name="onboarding_code_app">Telegram đã gửi mã tới app Telegram trên thiết bị khác của bạn. Tìm tin nhắn từ Telegram.</string>
+    <string name="onboarding_code_sms">Telegram đã gửi mã qua SMS.</string>
+    <string name="onboarding_code_other">Nhập mã Telegram đã gửi cho bạn.</string>
+    <string name="onboarding_sign_in">Đăng nhập</string>
+    <string name="onboarding_password_body">Tài khoản của bạn có xác minh 2 bước, nên Telegram cũng hỏi mật khẩu.</string>
+    <string name="onboarding_password_hint_is">Gợi ý của bạn: %1$s</string>
+    <string name="onboarding_blocked_title">Đăng nhập bằng mã QR thay thế</string>
+    <string name="onboarding_blocked_no_account">Số này chưa có tài khoản Telegram. Đăng ký trong app Telegram trước, hoặc quét mã QR bằng điện thoại đã có Telegram.</string>
+    <string name="onboarding_bad_keys_title">Telegram không chấp nhận keys này</string>
+    <string name="onboarding_error_phone">Số này có vẻ chưa đúng. Nhớ kèm mã quốc gia, ví dụ +1.</string>
+    <string name="onboarding_error_code">Mã này chưa đúng. Kiểm tra lại rồi thử lại.</string>
+    <string name="onboarding_error_code_expired">Mã này đã hết hạn. Quay lại và xin mã mới.</string>
+    <string name="onboarding_error_password">Mật khẩu này chưa đúng.</string>
+
+    <string name="keydrop_title">Gửi API keys sang TV</string>
+    <string name="keydrop_intro">Lấy keys từ Telegram rồi dán vào bên dưới. Chúng được gửi thẳng sang TV qua Wi-Fi.</string>
+    <string name="keydrop_open_site">Mở my.telegram.org</string>
+    <string name="keydrop_site_steps">Đăng nhập bằng số điện thoại, mở API development tools, tạo một app (tên gì cũng được), rồi sao chép App api_id và App api_hash.</string>
+    <string name="keydrop_send">Gửi sang TV</string>
+    <string name="keydrop_sent">Đã gửi. Bạn có thể cất điện thoại và tiếp tục trên TV.</string>
+    <string name="keydrop_invalid">Có vẻ chưa đúng: API ID là một con số, API hash gồm 32 ký tự chữ và số.</string>
+
+    <string name="update_ready_pill">Đã sẵn sàng cập nhật: %1$s</string>
+    <string name="update_ready_title">VueGram %1$s đã sẵn sàng để cài</string>
+    <string name="update_install_now">Cài ngay</string>
+    <string name="update_installing_title">Đang cài VueGram %1$s</string>
+    <string name="update_not_signed">Bản cập nhật tải về không được ký bằng khóa của VueGram nên không được cài.</string>
+    <string name="whats_new_title">Có gì mới trong VueGram %1$s</string>
+    <string name="whats_new_fallback">VueGram đã được cập nhật lên %1$s.</string>
+    <string name="settings_auto_update">Tự động cập nhật</string>
+    <string name="settings_auto_update_summary">Tải phiên bản mới trong nền và hỏi một lần để cài. Với mạng tính phí theo dung lượng, VueGram chỉ báo cho bạn biết.</string>
+
+    <string name="player_up_next">Tiếp theo</string>
+    <plurals name="player_up_next_in">
+        <item quantity="one">Phát sau %1$d giây</item>
+        <item quantity="other">Phát sau %1$d giây</item>
+    </plurals>
+    <string name="player_up_next_hint">Nhấn OK để phát ngay  ·  Back để dừng</string>
+    <string name="player_options_hint">▼ Phụ đề, âm thanh, tốc độ, hẹn giờ ngủ</string>
+    <string name="player_options">Tùy chọn</string>
+    <string name="player_subtitles">Phụ đề</string>
+    <string name="player_audio">Âm thanh</string>
+    <string name="player_speed">Tốc độ</string>
+    <string name="player_sleep">Hẹn giờ ngủ</string>
+    <string name="player_subtitles_value">Phụ đề: %1$s</string>
+    <string name="player_audio_value">Âm thanh: %1$s</string>
+    <string name="player_speed_value">Tốc độ: %1$s</string>
+    <string name="player_sleep_value">Hẹn giờ ngủ: %1$s</string>
+    <string name="player_off">Tắt</string>
+    <string name="player_speed_normal">Bình thường</string>
+    <string name="player_track_number">Rãnh %1$d</string>
+    <string name="player_no_subtitles">Video này không có phụ đề.</string>
+    <string name="player_no_audio_tracks">Video này chỉ có một rãnh âm thanh.</string>
+    <plurals name="player_minutes">
+        <item quantity="one">%1$d phút</item>
+        <item quantity="other">%1$d phút</item>
+    </plurals>
+    <string name="player_sleep_end">Hết video này</string>
+    <string name="settings_play_next">Phát tiếp</string>
+    <string name="settings_play_next_summary">Khi một video kết thúc, video tiếp theo của đoạn chat sẽ phát sau 10 giây đếm ngược.</string>
+    <string name="settings_fast_streaming">Phát trực tuyến nhanh hơn</string>
+    <string name="settings_fast_streaming_summary">Bộ đệm phát lớn hơn và video tiếp theo được chuẩn bị sẵn trong khi video này đang phát. Tốn nhiều RAM và dữ liệu hơn; trên TV 1 GB thì nên tắt.</string>
+
+    <string name="voice_search">Tìm bằng giọng nói</string>
+    <string name="voice_prompt">Nói điều bạn muốn tìm</string>
+
+    <string name="folders_all">Tất cả đoạn chat</string>
+    <string name="section_recent">Mới trong kênh của bạn</string>
+    <string name="onboarding_keys_wifi">📶 Điện thoại phải dùng chung Wi-Fi với TV này, không dùng dữ liệu di động.</string>
+
+    <!-- About, at the bottom of Settings. -->
+    <string name="settings_about">Về VueGram</string>
+    <string name="settings_about_summary">Phiên bản %1$s, trang web, trợ giúp và giấy phép.</string>
+    <string name="about_version">Phiên bản %1$s</string>
+    <string name="about_tagline">Các kênh và nhóm Telegram của bạn, trên màn hình lớn.</string>
+    <string name="about_open_source">Miễn phí và mã nguồn mở, theo giấy phép MIT. Xây dựng trên TDLib, thư viện của chính Telegram.</string>
+    <string name="about_unofficial">Ứng dụng không chính thức: không do Telegram làm ra, liên kết hay xác nhận.</string>
+    <string name="about_website">Trang web: %1$s</string>
+    <string name="about_help">Trợ giúp: %1$s</string>
+    <string name="about_source">Mã nguồn: %1$s</string>
+    <string name="about_qr_caption">Quét bằng điện thoại để mở trang web và trợ giúp.</string>
+    <string name="about_licences">Giấy phép mã nguồn mở</string>
+    <string name="nav_back">Quay lại</string>
+
+    <!-- Home rows, the channel page and the player's controls. -->
+    <string name="row_see_all">Tất cả video</string>
+    <string name="row_see_all_sub">Mở kênh với tất cả video</string>
+    <string name="menu_open_channel">Mở kênh</string>
+    <string name="order_newest">Mới nhất trước</string>
+    <string name="order_oldest">Cũ nhất trước</string>
+    <plurals name="chat_subscribers">
+        <item quantity="one">%s người đăng ký</item>
+        <item quantity="other">%s người đăng ký</item>
+    </plurals>
+    <plurals name="chat_members">
+        <item quantity="one">%s thành viên</item>
+        <item quantity="other">%s thành viên</item>
+    </plurals>
+    <string name="player_back_10">Lùi 10 giây</string>
+    <string name="player_forward_30">Tiến 30 giây</string>
+    <string name="player_play">Phát</string>
+    <string name="player_pause">Tạm dừng</string>
+    <string name="player_next">Video tiếp theo</string>
+    <string name="player_more_videos">Thêm từ kênh này</string>
+    <string name="refresh">Làm mới</string>
+    <string name="player_previous">Video trước</string>
+    <string name="player_quality">Chất lượng</string>
+    <string name="player_quality_value">Chất lượng: %1$s</string>
+    <string name="player_quality_original">Gốc</string>
+    <string name="player_channel_subtitles">Phụ đề của kênh đang bật</string>
+    <string name="refresh_done_channels">Kênh của bạn đã cập nhật</string>
+    <string name="refresh_done_videos">Đã tải video mới nhất</string>
+    <string name="refresh_done_messages">Đã tải tin nhắn mới nhất</string>
+</resources>
