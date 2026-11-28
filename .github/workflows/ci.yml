@@ -48,6 +48,22 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/release.keystore"
 
+      - name: Verify release keystore
+        env:
+          RELEASE_STORE_FILE: ${{ github.workspace }}/release.keystore
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          echo "--- store loads with store password? ---"
+          keytool -list -keystore "$RELEASE_STORE_FILE" -storepass "$RELEASE_STORE_PASSWORD" | head -8
+          echo "--- alias exists? ---"
+          keytool -list -keystore "$RELEASE_STORE_FILE" -storepass "$RELEASE_STORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" | head -5
+          echo "--- key password correct? ---"
+          keytool -keypasswd -alias "$RELEASE_KEY_ALIAS" -keypass "$RELEASE_KEY_PASSWORD" -new "$RELEASE_KEY_PASSWORD" -storepass "$RELEASE_STORE_PASSWORD" -keystore "$RELEASE_STORE_FILE"
+          echo "KEYSTORE OK"
+
       - name: Release build
         env:
           RELEASE_STORE_FILE: ${{ github.workspace }}/release.keystore
