@@ -31,9 +31,18 @@ import kotlin.concurrent.thread
  */
 object TdStreamServer {
     private const val TAG = "TdStream"
-    private const val CHUNK = 512L * 1024
+    /**
+     * One chunk is one DownloadFile + ReadFilePart round trip, so a bigger chunk means far fewer trips
+     * for the same video: 2 MB instead of 512 KB. Still small enough that a seek does not wait on a
+     * huge chunk it will throw away.
+     */
+    private const val CHUNK = 2L * 1024 * 1024
     private const val DOWNLOAD_TIMEOUT_S = 120L
     private const val PRIORITY = 32
+    /** How much of the next video is warmed up in TDLib's cache while the current one plays. */
+    private const val PREFETCH_BYTES = 8L * 1024 * 1024
+    /** Below the stream's own priority, so warming the next video never starves the one playing. */
+    private const val PREFETCH_PRIORITY = 16
     /** A player needs one or two connections at a time; anything beyond this is turned away. */
     private const val MAX_CONNECTIONS = 6
     private const val HEADER_DEADLINE_MS = 5_000L
@@ -55,6 +64,10 @@ object TdStreamServer {
         0, MAX_CONNECTIONS, 30, TimeUnit.SECONDS, SynchronousQueue()
     ) { runnable -> Thread(runnable, "td-stream-conn-${connectionNumber.incrementAndGet()}").apply { isDaemon = true } }
     private val connectionNumber = AtomicInteger()
+    /** One thread for warming up bytes the player has not asked for yet; never on the serving path. */
+    private val prefetchPool = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "td-stream-prefetch").apply { isDaemon = true }
+    }
 
     @Volatile private var currentFileId = 0
     @Volatile private var currentToken = ""
@@ -84,6 +97,37 @@ object TdStreamServer {
         currentToken = ""
         StreamKeepAliveService.stop(context)
         if (fileId != 0) deleteFile(fileId)
+    }
+
+    /**
+     * Warms up the first [PREFETCH_BYTES] of the next video in TDLib's cache, on the prefetch thread, so
+     * starting it does not wait on the first bytes. A no-op for the video already playing (its own chunks
+     * are warmed by [readPart] instead), for a null id, and once that video has become current. The warmed
+     * bytes are still TDLib's cache, not storage: they go with the next [start] / [release], as before.
+     */
+    fun prefetchFirst(fileId: Int?) {
+        if (fileId == null || fileId == 0 || fileId == currentFileId) return
+        prefetchPool.execute {
+            if (fileId == currentFileId) return@execute
+            try {
+                call(TdApi.DownloadFile(fileId, PREFETCH_PRIORITY, 0, PREFETCH_BYTES, true), DOWNLOAD_TIMEOUT_S)
+            } catch (e: Exception) {
+                Log.d(TAG, "prefetch $fileId failed: ${e.message}")
+            }
+        }
+    }
+
+    /** Warms up the chunk after the one just served, so the player rarely waits on a download. */
+    private fun prefetchChunk(fileId: Int, offset: Long) {
+        if (fileId == 0 || fileId != currentFileId) return
+        prefetchPool.execute {
+            if (fileId != currentFileId) return@execute
+            try {
+                call(TdApi.DownloadFile(fileId, PRIORITY, offset, CHUNK, true), DOWNLOAD_TIMEOUT_S)
+            } catch (e: Exception) {
+                Log.d(TAG, "prefetch chunk $fileId@$offset failed: ${e.message}")
+            }
+        }
     }
 
     /**
@@ -246,7 +290,12 @@ object TdStreamServer {
             if (fileId != currentFileId) throw IOException("the video was released")
             if (download is TdApi.Error) throw IOException("download failed: ${download.message}")
             val part = call(TdApi.ReadFilePart(fileId, offset, count), 30)
-            if (part is TdApi.Data && part.data.isNotEmpty()) return part.data
+            if (part is TdApi.Data && part.data.isNotEmpty()) {
+                // Warm the next chunk now, while the player plays this one, instead of waiting
+                // for it to ask. Submitting only queues the work; the prefetch thread does it.
+                prefetchChunk(fileId, offset + part.data.size)
+                return part.data
+            }
         }
         throw IOException("could not read $count bytes at $offset")
     }

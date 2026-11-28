@@ -12,6 +12,7 @@ object AppSettings {
     private const val SHOW_PEOPLE = "show_people"
     private const val SHOW_MESSAGES = "show_messages"
     private const val PLAY_NEXT = "play_next"
+    private const val FAST_STREAMING = "fast_streaming"
 
     private lateinit var prefs: SharedPreferences
 
@@ -37,6 +38,15 @@ object AppSettings {
     var playNext: Boolean
         get() = prefs.getBoolean(PLAY_NEXT, true)
         set(value) = put(PLAY_NEXT, value)
+
+    /**
+     * Faster streaming, off by default: a bigger player buffer (30-60 s, 64 MB, instead of 15-30 s, 32 MB)
+     * and the next video in the queue is warmed up in TDLib's cache while the current one plays, so starting
+     * it does not wait on the first bytes. On a 1 GB TV the bigger buffer costs RAM; leave it off there.
+     */
+    var fastStreaming: Boolean
+        get() = prefs.getBoolean(FAST_STREAMING, false)
+        set(value) = put(FAST_STREAMING, value)
 
     private fun put(key: String, value: Boolean) {
         prefs.edit().putBoolean(key, value).apply()

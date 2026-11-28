@@ -38,6 +38,9 @@ VueGram keeps itself up to date from then on. Step by step: [Getting started](ht
   rare file it can't play in [mpv-android](https://github.com/mpv-android/mpv-android).
 - **Search** across every group and channel, by typing or with the TV's **voice search**.
 - **Picks up where you left off:** your place in every video, what you've watched and what you've hidden.
+- **Faster streaming (off by default):** Settings › Faster streaming grows the player buffer and warms up the next
+  video while the current one plays. Hold OK on a video and choose **Download for offline viewing** to save a copy
+  to Downloads/VueGram on the TV.
 - **12 languages,** fully right-to-left in Arabic, Hebrew and Persian.
 - **Private by design:** no accounts, servers, ads or analytics. Your Telegram data goes between your TV and
   Telegram, and nowhere else. The one other request is the update check, to GitHub.

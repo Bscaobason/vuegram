@@ -58,6 +58,9 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         toggle(rows, R.string.settings_play_next, R.string.settings_play_next_summary, { AppSettings.playNext }) {
             AppSettings.playNext = it
         }
+        toggle(rows, R.string.settings_fast_streaming, R.string.settings_fast_streaming_summary, { AppSettings.fastStreaming }) {
+            AppSettings.fastStreaming = it
+        }
         row(rows, getString(R.string.settings_language), getString(R.string.settings_language_summary),
             LanguageDialog.currentName(requireContext())) {
             LanguageDialog.show(requireContext())

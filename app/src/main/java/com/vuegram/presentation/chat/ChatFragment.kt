@@ -15,6 +15,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.os.bundleOf
 import androidx.core.view.doOnAttach
 import androidx.fragment.app.Fragment
@@ -25,6 +26,7 @@ import com.vuegram.R
 import com.vuegram.app.BackHandler
 import com.vuegram.app.MainActivity
 import com.vuegram.app.VoiceSearchHost
+import com.vuegram.data.download.VideoDownload
 import com.vuegram.data.history.WatchHistory
 import com.vuegram.data.library.ChatInfo
 import com.vuegram.data.library.ChatKind
@@ -487,6 +489,7 @@ class ChatFragment : Fragment(R.layout.fragment_chat), BackHandler, VoiceSearchH
             getString(R.string.menu_from_start) to {
                 Player.play(main, main.playerLauncher, item, titleOf(item), fromStart = true, upNext = upNext(item), previous = previous(item))
             },
+            getString(R.string.menu_download) to { downloadVideo(item) },
             getString(if (watched) R.string.menu_mark_unwatched else R.string.menu_mark_watched) to {
                 WatchHistory.setWatched(
                     item.chatId, item.messageId, item.title, titleOf(item), item.durationSeconds * 1000L, !watched
@@ -499,6 +502,53 @@ class ChatFragment : Fragment(R.layout.fragment_chat), BackHandler, VoiceSearchH
                 actions.getOrNull(which)?.second?.invoke()
             }
             .show()
+    }
+
+    /**
+     * Downloads [item] for offline viewing, with a progress dialog the viewer can cancel (Cancel
+     * in the dialog stops the download; its partial copy is discarded). The finished dialog says
+     * where the file was saved, so it can be found again in the TV's file manager or over USB.
+     */
+    private fun downloadVideo(item: MediaItem) {
+        if (VideoDownload.isDownloading) {
+            Toast.makeText(requireContext(), R.string.download_running, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val context = requireContext()
+        val dialog = AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(item.title)
+            .setMessage(getString(R.string.download_unknown_size))
+            .setNegativeButton(R.string.menu_cancel) { _, _ -> VideoDownload.cancel() }
+            .setCancelable(false)
+            .show()
+        VideoDownload.download(
+            context.applicationContext,
+            item,
+            onProgress = { downloaded, total ->
+                if (!isAdded || !dialog.isShowing) return@download
+                dialog.setMessage(
+                    if (total > 0) getString(
+                        R.string.download_progress,
+                        Formatter.formatShortFileSize(context, downloaded),
+                        Formatter.formatShortFileSize(context, total)
+                    ) else getString(R.string.download_unknown_size)
+                )
+            },
+            onDone = { _, location ->
+                if (dialog.isShowing) dialog.dismiss()
+                if (!isAdded) return@download
+                AlertDialog.Builder(requireContext(), android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle(item.title)
+                    .setMessage(getString(R.string.download_saved, location))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            },
+            onError = { message ->
+                if (dialog.isShowing) dialog.dismiss()
+                if (!isAdded) return@download
+                Toast.makeText(requireContext(), getString(R.string.download_failed, message), Toast.LENGTH_LONG).show()
+            }
+        )
     }
 
     private fun hideKeyboard() {
