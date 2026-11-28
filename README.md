@@ -7,12 +7,14 @@
 **An open-source Android TV and Google TV app for the Telegram groups and channels you follow.**<br>
 Their videos on the big screen, streamed straight from Telegram. *Say it "view-gram".*
 
+**VueGram TV** is a personal build based on VueGram 0.2.0, with faster streaming, offline downloads, and Vietnamese.
+
 [![Android TV and Google TV, Android 6.0 or newer](https://img.shields.io/badge/Android%20TV%20%26%20Google%20TV-Android%206.0%2B-7c3aed?style=flat-square)](https://docs.vuegram.com/guide/getting-started)
-[![Latest release](https://img.shields.io/github/v/release/vuegram/vuegram?style=flat-square&color=7c3aed&label=release)](https://github.com/vuegram/vuegram/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/Bscaobason/vuegram?style=flat-square&color=7c3aed&label=release)](https://github.com/Bscaobason/vuegram/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-000000?style=flat-square)](LICENSE)
 [![No analytics](https://img.shields.io/badge/analytics-none-000000?style=flat-square)](https://docs.vuegram.com/guide/privacy)
 
-[**Download**](https://github.com/vuegram/vuegram/releases/latest) · [**Docs**](https://docs.vuegram.com) ·
+[**Download**](https://github.com/Bscaobason/vuegram/releases/latest) · [**Docs**](https://docs.vuegram.com) ·
 [**Website**](https://vuegram.com)
 
 </div>

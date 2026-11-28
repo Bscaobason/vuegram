@@ -1,12 +1,12 @@
 # AGENTS.md
 
-Notes for coding agents working on VueGram. People should start with `README.md`.
+Notes for coding agents working on VueGram TV. People should start with `README.md`.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `app/src/main/java/com/vuegram/` | The app (Kotlin). Namespace `com.vuegram`, applicationId `com.vuegram.tv`. |
+| `app/src/main/java/com/vuegram/` | The app (Kotlin). Namespace `com.vuegram`, applicationId `com.basoncao.vuegramtv`. |
 | `.../data/library/` | `LibraryRepository` (chats, videos, messages, search over TDLib), `MessageMapper`, `MessageFeed` (message cards), pinned and hidden chats. |
 | `.../data/settings/` | `AppSettings`: Show people and Show messages (both off by default). |
 | `.../data/diagnostics/` | `CrashLog`: the last crash, kept on the TV for Settings; never sent anywhere. |

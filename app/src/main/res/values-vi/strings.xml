@@ -55,8 +55,8 @@
     <string name="pinned_kind">%1$s  ·  đã ghim</string>
     <string name="menu_pin">Ghim lên đầu</string>
     <string name="menu_unpin">Bỏ ghim</string>
-    <string name="menu_hide">Ẩn khỏi VueGram</string>
-    <string name="menu_unhide">Hiện lại trong VueGram</string>
+    <string name="menu_hide">Ẩn khỏi VueGram TV</string>
+    <string name="menu_unhide">Hiện lại trong VueGram TV</string>
     <string name="menu_mark_watched">Đánh dấu đã xem</string>
     <string name="menu_mark_unwatched">Đánh dấu chưa xem</string>
     <string name="menu_play_mpv">Phát bằng mpv</string>
@@ -77,16 +77,16 @@
     <string name="menu_cancel">Hủy</string>
 
     <string name="update_pill">Cập nhật lên %1$s</string>
-    <string name="update_title">Đã có VueGram %1$s (bạn đang dùng %2$s)</string>
-    <string name="update_no_notes">Đã có phiên bản mới của VueGram.</string>
+    <string name="update_title">Đã có VueGram TV %1$s (bạn đang dùng %2$s)</string>
+    <string name="update_no_notes">Đã có phiên bản mới của VueGram TV.</string>
     <string name="update_now">Cập nhật</string>
     <string name="update_later">Để sau</string>
-    <string name="update_permission_title">Cho phép VueGram cài đặt bản cập nhật</string>
-    <string name="update_permission_message">Android chỉ hỏi một lần. Ở màn hình tiếp theo, bật “Cho phép từ nguồn này” cho VueGram, nhấn Back, rồi chọn Cập nhật lại.</string>
+    <string name="update_permission_title">Cho phép VueGram TV cài đặt bản cập nhật</string>
+    <string name="update_permission_message">Android chỉ hỏi một lần. Ở màn hình tiếp theo, bật “Cho phép từ nguồn này” cho VueGram TV, nhấn Back, rồi chọn Cập nhật lại.</string>
     <string name="update_open_settings">Mở cài đặt</string>
-    <string name="update_no_settings">TV này không có màn hình “Cài đặt ứng dụng không xác định” cho VueGram.</string>
-    <string name="update_downloading_title">Đang tải VueGram %1$s</string>
-    <string name="update_downloading">Đang kiểm tra với mã checksum của bản phát hành và khóa ký của VueGram…</string>
+    <string name="update_no_settings">TV này không có màn hình “Cài đặt ứng dụng không xác định” cho VueGram TV.</string>
+    <string name="update_downloading_title">Đang tải VueGram TV %1$s</string>
+    <string name="update_downloading">Đang kiểm tra với mã checksum của bản phát hành và khóa ký của VueGram TV…</string>
     <string name="update_installing">Đang chuyển bản cập nhật cho Android…</string>
     <string name="update_failed_title">Không cài được bản cập nhật</string>
     <string name="update_install_failed">Không cài được bản cập nhật: %1$s</string>
@@ -103,8 +103,8 @@
 
     <string name="action_retry">Thử lại</string>
     <plurals name="error_slow_down">
-        <item quantity="one">Telegram yêu cầu VueGram chậm lại. Thử lại sau %1$d giây.</item>
-        <item quantity="other">Telegram yêu cầu VueGram chậm lại. Thử lại sau %1$d giây.</item>
+        <item quantity="one">Telegram yêu cầu VueGram TV chậm lại. Thử lại sau %1$d giây.</item>
+        <item quantity="other">Telegram yêu cầu VueGram TV chậm lại. Thử lại sau %1$d giây.</item>
     </plurals>
     <string name="error_network">Không kết nối được Telegram. Kiểm tra mạng của TV rồi thử lại.</string>
     <string name="error_other">Telegram báo: %1$s</string>
@@ -120,18 +120,18 @@
     <string name="settings_messages">Hiện tin nhắn</string>
     <string name="settings_messages_summary">Đoạn chat hiện mọi tin nhắn (chữ, ảnh, video và tệp), không chỉ video.</string>
     <string name="settings_update">Kiểm tra cập nhật</string>
-    <string name="settings_update_summary">Bạn đang dùng VueGram %1$s. Tìm phiên bản mới hơn trên GitHub.</string>
-    <string name="settings_update_checking">Đang kiểm tra GitHub để tìm VueGram mới hơn…</string>
-    <string name="settings_update_latest">VueGram %1$s đã là phiên bản mới nhất.</string>
+    <string name="settings_update_summary">Bạn đang dùng VueGram TV %1$s. Tìm phiên bản mới hơn trên GitHub.</string>
+    <string name="settings_update_checking">Đang kiểm tra GitHub để tìm VueGram TV mới hơn…</string>
+    <string name="settings_update_latest">VueGram TV %1$s đã là phiên bản mới nhất.</string>
     <string name="settings_crash">Báo cáo lỗi gần nhất</string>
-    <string name="settings_crash_summary">VueGram đã đóng bất ngờ vào %1$s. Nhấn OK để xem chuyện gì đã xảy ra (chỉ lưu trên TV này).</string>
+    <string name="settings_crash_summary">VueGram TV đã đóng bất ngờ vào %1$s. Nhấn OK để xem chuyện gì đã xảy ra (chỉ lưu trên TV này).</string>
     <string name="settings_crash_delete">Xóa báo cáo</string>
     <string name="settings_logout">Đăng xuất</string>
     <string name="settings_logout_summary">Đăng xuất TV này khỏi Telegram.</string>
     <string name="settings_logout_confirm">TV này sẽ được đăng xuất khỏi Telegram, lịch sử xem, kênh đã ghim và kênh đã ẩn sẽ bị xóa khỏi TV. Cài đặt vẫn giữ nguyên; để đăng nhập lại, quét mã QR mới.</string>
 
     <string name="settings_language">Ngôn ngữ</string>
-    <string name="settings_language_summary">VueGram dùng ngôn ngữ của TV, hoặc ngôn ngữ bạn chọn ở đây.</string>
+    <string name="settings_language_summary">VueGram TV dùng ngôn ngữ của TV, hoặc ngôn ngữ bạn chọn ở đây.</string>
     <string name="settings_language_system">Ngôn ngữ của TV</string>
 
     <string name="label_video_message">Tin nhắn video</string>
@@ -156,12 +156,12 @@
     <string name="onboarding_step">Bước %1$d trên %2$d</string>
     <string name="onboarding_wait">Chờ một chút…</string>
     <string name="onboarding_ready">Xong rồi</string>
-    <string name="onboarding_welcome_title">Chào mừng đến với VueGram</string>
+    <string name="onboarding_welcome_title">Chào mừng đến với VueGram TV</string>
     <string name="onboarding_welcome_body">Các kênh và nhóm Telegram của bạn, trên màn hình lớn. Cài đặt mất khoảng hai phút: API keys Telegram của bạn, rồi quét mã QR bằng điện thoại.</string>
     <string name="onboarding_get_started">Bắt đầu</string>
     <string name="onboarding_language">Ngôn ngữ: %1$s</string>
     <string name="onboarding_keys_title">API keys Telegram của bạn</string>
-    <string name="onboarding_keys_body">VueGram kết nối Telegram bằng API ID và hash của riêng bạn. Chúng miễn phí: trên my.telegram.org, đăng nhập bằng số điện thoại, mở API development tools và tạo một app (tên gì cũng được). Rồi gửi hai giá trị đó sang TV này.</string>
+    <string name="onboarding_keys_body">VueGram TV kết nối Telegram bằng API ID và hash của riêng bạn. Chúng miễn phí: trên my.telegram.org, đăng nhập bằng số điện thoại, mở API development tools và tạo một app (tên gì cũng được). Rồi gửi hai giá trị đó sang TV này.</string>
     <string name="onboarding_keys_qr_caption">Quét bằng camera điện thoại. Một trang sẽ mở ra để bạn lấy keys và gửi sang TV này. Điện thoại phải dùng chung Wi-Fi với TV.</string>
     <string name="onboarding_type_keys">Nhập bằng điều khiển</string>
     <string name="onboarding_send_from_phone">Gửi từ điện thoại của tôi</string>
@@ -196,14 +196,14 @@
     <string name="keydrop_invalid">Có vẻ chưa đúng: API ID là một con số, API hash gồm 32 ký tự chữ và số.</string>
 
     <string name="update_ready_pill">Đã sẵn sàng cập nhật: %1$s</string>
-    <string name="update_ready_title">VueGram %1$s đã sẵn sàng để cài</string>
+    <string name="update_ready_title">VueGram TV %1$s đã sẵn sàng để cài</string>
     <string name="update_install_now">Cài ngay</string>
-    <string name="update_installing_title">Đang cài VueGram %1$s</string>
-    <string name="update_not_signed">Bản cập nhật tải về không được ký bằng khóa của VueGram nên không được cài.</string>
-    <string name="whats_new_title">Có gì mới trong VueGram %1$s</string>
-    <string name="whats_new_fallback">VueGram đã được cập nhật lên %1$s.</string>
+    <string name="update_installing_title">Đang cài VueGram TV %1$s</string>
+    <string name="update_not_signed">Bản cập nhật tải về không được ký bằng khóa của VueGram TV nên không được cài.</string>
+    <string name="whats_new_title">Có gì mới trong VueGram TV %1$s</string>
+    <string name="whats_new_fallback">VueGram TV đã được cập nhật lên %1$s.</string>
     <string name="settings_auto_update">Tự động cập nhật</string>
-    <string name="settings_auto_update_summary">Tải phiên bản mới trong nền và hỏi một lần để cài. Với mạng tính phí theo dung lượng, VueGram chỉ báo cho bạn biết.</string>
+    <string name="settings_auto_update_summary">Tải phiên bản mới trong nền và hỏi một lần để cài. Với mạng tính phí theo dung lượng, VueGram TV chỉ báo cho bạn biết.</string>
 
     <string name="player_up_next">Tiếp theo</string>
     <plurals name="player_up_next_in">
@@ -244,7 +244,7 @@
     <string name="onboarding_keys_wifi">📶 Điện thoại phải dùng chung Wi-Fi với TV này, không dùng dữ liệu di động.</string>
 
     <!-- About, at the bottom of Settings. -->
-    <string name="settings_about">Về VueGram</string>
+    <string name="settings_about">Về VueGram TV</string>
     <string name="settings_about_summary">Phiên bản %1$s, trang web, trợ giúp và giấy phép.</string>
     <string name="about_version">Phiên bản %1$s</string>
     <string name="about_tagline">Các kênh và nhóm Telegram của bạn, trên màn hình lớn.</string>

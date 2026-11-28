@@ -199,7 +199,7 @@ object Updates {
                     }
                     !signedLikeThisApp(app, part) -> {
                         part.delete()
-                        null to "the download is not signed with VueGram's key"
+                        null to "the download is not signed with VueGram TV's key"
                     }
                     !part.renameTo(file) -> {
                         part.delete()
@@ -312,7 +312,7 @@ object Updates {
             readTimeout = 30_000
             instanceFollowRedirects = true   // release assets redirect to GitHub's download host
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "VueGram/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("User-Agent", "VueGramTV/${BuildConfig.VERSION_NAME}")
         }
 
     private fun sha256Hex(bytes: ByteArray) =
