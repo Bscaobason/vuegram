@@ -61,6 +61,12 @@
     <string name="menu_mark_unwatched">İzlenmedi olarak işaretle</string>
     <string name="menu_play_mpv">mpv ile oynat</string>
     <string name="menu_from_start">Baştan oynat</string>
+    <string name="menu_download">Çevrimdışı izlemek için indir</string>
+    <string name="download_running">Başka bir indirme zaten çalışıyor.</string>
+    <string name="download_progress">%2$s öğesinden %1$s indiriliyor…</string>
+    <string name="download_unknown_size">İndiriliyor…</string>
+    <string name="download_saved">%1$s konumuna kaydedildi</string>
+    <string name="download_failed">İndirme başarısız oldu: %1$s</string>
     <string name="player_seek_label">%1$s  ·  %2$s</string>
     <string name="player_cannot_play">Bu videonun biçimi burada oynatılamıyor ve mpv yüklü değil.</string>
     <string name="player_stream_error_title">Videonun yüklenmesi durdu</string>
@@ -227,6 +233,8 @@
     <string name="player_sleep_end">Bu video bitince</string>
     <string name="settings_play_next">Sıradakini oynat</string>
     <string name="settings_play_next_summary">Bir video bittiğinde, sohbetteki sonraki video 10 saniyelik bir geri sayımdan sonra başlar.</string>
+    <string name="settings_fast_streaming">Daha hızlı akış</string>
+    <string name="settings_fast_streaming_summary">Daha büyük oynatıcı arabelleği ve bu video oynarken sonraki videonun önceden hazırlanması. Daha fazla RAM ve veri kullanır; 1 GB TV\'de kapalı bırakın.</string>
 
     <string name="voice_search">Sesle ara</string>
     <string name="voice_prompt">Ne aramak istediğinizi söyleyin</string>

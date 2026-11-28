@@ -66,6 +66,12 @@
     <string name="menu_mark_unwatched">Отметить как непросмотренное</string>
     <string name="menu_play_mpv">Смотреть в mpv</string>
     <string name="menu_from_start">Смотреть с начала</string>
+    <string name="menu_download">Скачать для просмотра офлайн</string>
+    <string name="download_running">Другая загрузка уже выполняется.</string>
+    <string name="download_progress">Загрузка %1$s из %2$s…</string>
+    <string name="download_unknown_size">Загрузка…</string>
+    <string name="download_saved">Сохранено в %1$s</string>
+    <string name="download_failed">Не удалось скачать: %1$s</string>
     <string name="player_seek_label">%1$s  ·  %2$s</string>
     <string name="player_cannot_play">Формат этого видео здесь не поддерживается, а mpv не установлен.</string>
     <string name="player_stream_error_title">Видео перестало загружаться</string>
@@ -238,6 +244,8 @@
     <string name="player_sleep_end">До конца этого видео</string>
     <string name="settings_play_next">Воспроизводить следующее</string>
     <string name="settings_play_next_summary">Когда видео заканчивается, следующее видео из чата начинается после 10-секундного отсчёта.</string>
+    <string name="settings_fast_streaming">Более быстрая трансляция</string>
+    <string name="settings_fast_streaming_summary">Больший буфер плеера и следующее видео подготавливается, пока идёт текущее. Расходует больше памяти и трафика; на телевизоре с 1 ГБ лучше выключить.</string>
 
     <string name="voice_search">Голосовой поиск</string>
     <string name="voice_prompt">Скажите, что найти</string>

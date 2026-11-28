@@ -62,6 +62,12 @@
     <string name="menu_mark_unwatched">علامت‌گذاری به‌عنوان دیده‌نشده</string>
     <string name="menu_play_mpv">پخش در mpv</string>
     <string name="menu_from_start">پخش از ابتدا</string>
+    <string name="menu_download">دانلود برای تماشای آفلاین</string>
+    <string name="download_running">دانلود دیگری در حال انجام است.</string>
+    <string name="download_progress">در حال دانلود %1$s از %2$s…</string>
+    <string name="download_unknown_size">در حال دانلود…</string>
+    <string name="download_saved">ذخیره شد در %1$s</string>
+    <string name="download_failed">دانلود ناموفق بود: %1$s</string>
     <string name="player_seek_label">%1$s  ·  %2$s</string>
     <string name="player_cannot_play">قالب این ویدیو اینجا پخش نمی‌شود و mpv هم نصب نیست.</string>
     <string name="player_stream_error_title">بارگذاری ویدیو متوقف شد</string>
@@ -226,6 +232,8 @@
     <string name="player_sleep_end">پایان این ویدیو</string>
     <string name="settings_play_next">پخش ویدیوی بعدی</string>
     <string name="settings_play_next_summary">وقتی ویدیویی تمام می‌شود، ویدیوی بعدی گفتگو پس از شمارش معکوس ۱۰ ثانیه‌ای شروع می‌شود.</string>
+    <string name="settings_fast_streaming">پخش سریع‌تر</string>
+    <string name="settings_fast_streaming_summary">بافر بزرگ‌تر پخش‌کننده و آماده‌سازی ویدیوی بعدی هنگام پخش این ویدیو. رم و داده بیشتری مصرف می‌کند؛ در تلویزیون ۱ گیگابایتی خاموش بگذارید.</string>
 
     <string name="voice_search">جستجوی صوتی</string>
     <string name="voice_prompt">بگویید دنبال چه می‌گردید</string>

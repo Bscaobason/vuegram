@@ -66,6 +66,12 @@
     <string name="menu_mark_unwatched">סימון כלא נצפה</string>
     <string name="menu_play_mpv">ניגון ב-mpv</string>
     <string name="menu_from_start">ניגון מההתחלה</string>
+    <string name="menu_download">הורדה לצפייה לא מקוונת</string>
+    <string name="download_running">הורדה אחרת כבר פועלת.</string>
+    <string name="download_progress">מוריד %1$s מתוך %2$s…</string>
+    <string name="download_unknown_size">מוריד…</string>
+    <string name="download_saved">נשמר ב-%1$s</string>
+    <string name="download_failed">ההורדה נכשלה: %1$s</string>
     <string name="player_seek_label">%1$s  ·  %2$s</string>
     <string name="player_cannot_play">אי אפשר לנגן כאן את הפורמט של הסרטון הזה, ו-mpv לא מותקן.</string>
     <string name="player_stream_error_title">טעינת הסרטון נעצרה</string>
@@ -236,6 +242,8 @@
     <string name="player_sleep_end">סוף הסרטון הזה</string>
     <string name="settings_play_next">ניגון הסרטון הבא</string>
     <string name="settings_play_next_summary">כשסרטון נגמר, הסרטון הבא בצ׳אט מתחיל אחרי ספירה לאחור של 10 שניות.</string>
+    <string name="settings_fast_streaming">הזרמה מהירה יותר</string>
+    <string name="settings_fast_streaming_summary">מאגר ניגון גדול יותר והסרטון הבא מוכן בזמן שהסרטון הזה מתנגן. צורך יותר זיכרון ונתונים; כדאי לכבות בטלוויזיה של 1 GB.</string>
 
     <string name="voice_search">חיפוש קולי</string>
     <string name="voice_prompt">אמרו מה לחפש</string>

@@ -63,6 +63,12 @@
     <string name="menu_mark_unwatched">Marcar como no visto</string>
     <string name="menu_play_mpv">Reproducir en mpv</string>
     <string name="menu_from_start">Reproducir desde el principio</string>
+    <string name="menu_download">Descargar para ver sin conexión</string>
+    <string name="download_running">Ya hay otra descarga en curso.</string>
+    <string name="download_progress">Descargando %1$s de %2$s…</string>
+    <string name="download_unknown_size">Descargando…</string>
+    <string name="download_saved">Guardado en %1$s</string>
+    <string name="download_failed">La descarga falló: %1$s</string>
     <string name="player_seek_label">%1$s  ·  %2$s</string>
     <string name="player_cannot_play">El formato de este video no se puede reproducir aquí y mpv no está instalado.</string>
     <string name="player_stream_error_title">El video dejó de cargarse</string>
@@ -232,6 +238,8 @@
     <string name="player_sleep_end">Al terminar este video</string>
     <string name="settings_play_next">Reproducir el siguiente</string>
     <string name="settings_play_next_summary">Cuando termina un video, el siguiente video del chat empieza tras una cuenta regresiva de 10 segundos.</string>
+    <string name="settings_fast_streaming">Transmisión más rápida</string>
+    <string name="settings_fast_streaming_summary">Un búfer de reproducción mayor y el siguiente video precargado mientras se reproduce este. Usa más RAM y datos; déjalo desactivado en un televisor de 1 GB.</string>
 
     <string name="voice_search">Buscar por voz</string>
     <string name="voice_prompt">Di qué quieres buscar</string>

@@ -59,6 +59,12 @@
     <string name="menu_mark_unwatched">標示為未看完</string>
     <string name="menu_play_mpv">用 mpv 播放</string>
     <string name="menu_from_start">從頭播放</string>
+    <string name="menu_download">下載以供離線观看</string>
+    <string name="download_running">已有另一個下載正在進行。</string>
+    <string name="download_progress">正在下載 %1$s，共 %2$s…</string>
+    <string name="download_unknown_size">正在下載…</string>
+    <string name="download_saved">已儲存到%1$s</string>
+    <string name="download_failed">下載失败：%1$s</string>
     <string name="player_seek_label">%1$s  ·  %2$s</string>
     <string name="player_cannot_play">這裡無法播放此影片格式，而且未安裝 mpv。</string>
     <string name="player_stream_error_title">影片載入中斷</string>
@@ -220,6 +226,8 @@
     <string name="player_sleep_end">這部影片結束時</string>
     <string name="settings_play_next">自動播放下一部</string>
     <string name="settings_play_next_summary">影片結束後，倒數 10 秒，接著播放這個聊天室的下一部影片。</string>
+    <string name="settings_fast_streaming">更快的串流播放</string>
+    <string name="settings_fast_streaming_summary">更大的播放器緩衝區，并在此影片播放時預熱下一個影片。會使用更多記憶體和流量；在 1 GB 電視上請保持關閉。</string>
 
     <string name="voice_search">語音搜尋</string>
     <string name="voice_prompt">請說出要搜尋的內容</string>

@@ -62,6 +62,12 @@
     <string name="menu_mark_unwatched">नहीं देखा गया मार्क करें</string>
     <string name="menu_play_mpv">mpv में चलाएँ</string>
     <string name="menu_from_start">शुरू से चलाएँ</string>
+    <string name="menu_download">ऑफ़लाइन देखने के लिए डाउनलोड करें</string>
+    <string name="download_running">एक और डाउनलोड पहले से चल रहा है।</string>
+    <string name="download_progress">%2$s में से %1$s डाउनलोड हो रहा है…</string>
+    <string name="download_unknown_size">डाउनलोड हो रहा है…</string>
+    <string name="download_saved">%1$s में सहेजा गया</string>
+    <string name="download_failed">डाउनलोड विफल रहा: %1$s</string>
     <string name="player_seek_label">%1$s  ·  %2$s</string>
     <string name="player_cannot_play">इस वीडियो का फ़ॉर्मैट यहाँ नहीं चल सकता, और mpv इंस्टॉल नहीं है।</string>
     <string name="player_stream_error_title">वीडियो लोड होना रुक गया</string>
@@ -226,6 +232,8 @@
     <string name="player_sleep_end">इस वीडियो के खत्म होने पर</string>
     <string name="settings_play_next">अगला वीडियो चलाएँ</string>
     <string name="settings_play_next_summary">वीडियो खत्म होने पर, 10 सेकंड की उलटी गिनती के बाद चैट का अगला वीडियो शुरू होता है।</string>
+    <string name="settings_fast_streaming">तेज़ स्ट्रीमिंग</string>
+    <string name="settings_fast_streaming_summary">बड़ा प्लेयर बफ़र और इस वीडियो के चलते अगला वीडियो पहले से तैयार। ज़्यादा रैम और डेटा इस्तेमाल करता है; 1 GB वाले टीवी पर इसे बंद रखें।</string>
 
     <string name="voice_search">बोलकर खोजें</string>
     <string name="voice_prompt">बोलें कि क्या खोजना है</string>

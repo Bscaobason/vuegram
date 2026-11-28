@@ -59,6 +59,12 @@
     <string name="menu_mark_unwatched">Tandai belum ditonton</string>
     <string name="menu_play_mpv">Putar di mpv</string>
     <string name="menu_from_start">Putar dari awal</string>
+    <string name="menu_download">Unduh untuk ditonton offline</string>
+    <string name="download_running">Unduhan lain sedang berjalan.</string>
+    <string name="download_progress">Mengunduh %1$s dari %2$s…</string>
+    <string name="download_unknown_size">Mengunduh…</string>
+    <string name="download_saved">Disimpan ke %1$s</string>
+    <string name="download_failed">Unduhan gagal: %1$s</string>
     <string name="player_seek_label">%1$s  ·  %2$s</string>
     <string name="player_cannot_play">Format video ini tidak bisa diputar di sini, dan mpv tidak terpasang.</string>
     <string name="player_stream_error_title">Video berhenti dimuat</string>
@@ -220,6 +226,8 @@
     <string name="player_sleep_end">Akhir video ini</string>
     <string name="settings_play_next">Putar berikutnya</string>
     <string name="settings_play_next_summary">Saat video selesai, video berikutnya di chat ini diputar setelah hitung mundur 10 detik.</string>
+    <string name="settings_fast_streaming">Streaming lebih cepat</string>
+    <string name="settings_fast_streaming_summary">Buffer pemutar yang lebih besar dan video berikutnya disiapkan selagi video ini diputar. Memakai lebih banyak RAM dan data; matikan di TV 1 GB.</string>
 
     <string name="voice_search">Cari dengan suara</string>
     <string name="voice_prompt">Ucapkan yang ingin dicari</string>

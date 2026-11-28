@@ -70,6 +70,12 @@
     <string name="menu_mark_unwatched">إزالة علامة «تمت المشاهدة»</string>
     <string name="menu_play_mpv">التشغيل في mpv</string>
     <string name="menu_from_start">التشغيل من البداية</string>
+    <string name="menu_download">تنزيل للمشاهدة دون اتصال</string>
+    <string name="download_running">هناك تنزيل آخر قيد التشغيل بالفعل.</string>
+    <string name="download_progress">جارٍ تنزيل %1$s من %2$s…</string>
+    <string name="download_unknown_size">جارٍ التنزيل…</string>
+    <string name="download_saved">تم الحفظ في %1$s</string>
+    <string name="download_failed">تعذّر التنزيل: %1$s</string>
     <string name="player_seek_label">%1$s  ·  %2$s</string>
     <string name="player_cannot_play">لا يمكن تشغيل صيغة هذا الفيديو هنا، كما أن mpv غير مثبّت.</string>
     <string name="player_stream_error_title">توقف تحميل الفيديو</string>
@@ -246,6 +252,8 @@
     <string name="player_sleep_end">نهاية هذا الفيديو</string>
     <string name="settings_play_next">تشغيل الفيديو التالي</string>
     <string name="settings_play_next_summary">عند انتهاء فيديو، يبدأ الفيديو التالي في المحادثة بعد عدّ تنازلي مدته 10 ثوانٍ.</string>
+    <string name="settings_fast_streaming">بث أسرع</string>
+    <string name="settings_fast_streaming_summary">ذاكرة تخزين مؤقت أكبر للمشغّل وتجهيز الفيديو التالي أثناء تشغيل هذا الفيديو. يستهلك ذاكرة وبيانات أكثر؛ اتركه مغلقًا على تلفاز بذاكرة 1 غيغابايت.</string>
 
     <string name="voice_search">البحث الصوتي</string>
     <string name="voice_prompt">قل ما تريد البحث عنه</string>
