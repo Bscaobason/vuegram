@@ -34,6 +34,15 @@ jobs:
       - name: Tests, lint and debug build
         run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
 
+      # Debug APKs for sideloading (this fork has no signed releases): one per ABI plus the universal APK.
+      # Kept 7 days; the BasonCao-account storage quota does not apply here, this fork is Bscaobason's.
+      - name: Debug APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: vuegram-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+
       - name: Lint report
         if: always()
         uses: actions/upload-artifact@v4
