@@ -61,7 +61,7 @@ jobs:
           echo "--- alias exists? ---"
           keytool -list -keystore "$RELEASE_STORE_FILE" -storepass "$RELEASE_STORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" | head -5
           echo "--- key password correct? ---"
-          keytool -keypasswd -alias "$RELEASE_KEY_ALIAS" -keypass "$RELEASE_KEY_PASSWORD" -new "$RELEASE_KEY_PASSWORD" -storepass "$RELEASE_STORE_PASSWORD" -keystore "$RELEASE_STORE_FILE"
+          openssl pkcs12 -in "$RELEASE_STORE_FILE" -passin pass:"$RELEASE_KEY_PASSWORD" -nocerts -nodes -out /dev/null
           echo "KEYSTORE OK"
 
       - name: Release build
