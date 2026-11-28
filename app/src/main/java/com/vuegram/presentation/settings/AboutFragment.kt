@@ -46,6 +46,6 @@ class AboutFragment : Fragment(R.layout.fragment_about) {
     private companion object {
         const val WEBSITE = "vuegram.com"
         const val HELP = "docs.vuegram.com"
-        const val SOURCE = "github.com/vuegram/vuegram"
+        const val SOURCE = "github.com/Bscaobason/vuegram"
     }
 }

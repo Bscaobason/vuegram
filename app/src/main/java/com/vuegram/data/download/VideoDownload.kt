@@ -157,7 +157,7 @@ object VideoDownload {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
             put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
-            put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/VueGram")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/VueGram TV")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
@@ -176,7 +176,7 @@ object VideoDownload {
     }
 
     private fun exportViaExternalFiles(context: Context, source: File, displayName: String): Pair<String, String> {
-        val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "VueGram")
+        val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "VueGram TV")
             .also { if (!it.mkdirs() && !it.isDirectory) throw IOException("The TV would not create the download folder.") }
         val dest = File(dir, displayName)
         try {

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">VueGram</string>
+    <string name="app_name" translatable="false">VueGram TV</string>
     <string name="auth_phone_hint">Phone number</string>
     <string name="auth_code_hint">Login code</string>
     <string name="auth_password_hint">2FA password</string>
@@ -17,7 +17,7 @@
     <string name="auth_blocked_sms_fee">Telegram asks for a paid SMS for this number. Log in with a QR code instead: it is free and needs no SMS.</string>
 
 
-    <string name="library_eyebrow" translatable="false">VueGram</string>
+    <string name="library_eyebrow" translatable="false">VueGram TV</string>
     <string name="library_title">Your channels</string>
     <string name="library_empty">No groups or channels yet</string>
     <string name="kind_channel">Channel</string>
@@ -57,8 +57,8 @@
     <string name="pinned_kind">%1$s  ·  pinned</string>
     <string name="menu_pin">Pin to top</string>
     <string name="menu_unpin">Unpin</string>
-    <string name="menu_hide">Hide from VueGram</string>
-    <string name="menu_unhide">Show in VueGram again</string>
+    <string name="menu_hide">Hide from VueGram TV</string>
+    <string name="menu_unhide">Show in VueGram TV again</string>
     <string name="menu_mark_watched">Mark as watched</string>
     <string name="menu_mark_unwatched">Mark as not watched</string>
     <string name="menu_play_mpv">Play in mpv</string>
@@ -79,16 +79,16 @@
     <string name="menu_cancel">Cancel</string>
 
     <string name="update_pill">Update to %1$s</string>
-    <string name="update_title">VueGram %1$s is available (you have %2$s)</string>
-    <string name="update_no_notes">A new version of VueGram is ready.</string>
+    <string name="update_title">VueGram TV %1$s is available (you have %2$s)</string>
+    <string name="update_no_notes">A new version of VueGram TV is ready.</string>
     <string name="update_now">Update</string>
     <string name="update_later">Later</string>
-    <string name="update_permission_title">Allow VueGram to install its updates</string>
-    <string name="update_permission_message">Android asks once. On the next screen, turn on \"Allow from this source\" for VueGram, press Back, then choose Update again.</string>
+    <string name="update_permission_title">Allow VueGram TV to install its updates</string>
+    <string name="update_permission_message">Android asks once. On the next screen, turn on \"Allow from this source\" for VueGram TV, press Back, then choose Update again.</string>
     <string name="update_open_settings">Open settings</string>
-    <string name="update_no_settings">This TV has no \"Install unknown apps\" screen for VueGram.</string>
-    <string name="update_downloading_title">Downloading VueGram %1$s</string>
-    <string name="update_downloading">Checking it against the release\'s checksum and VueGram\'s signing key…</string>
+    <string name="update_no_settings">This TV has no \"Install unknown apps\" screen for VueGram TV.</string>
+    <string name="update_downloading_title">Downloading VueGram TV %1$s</string>
+    <string name="update_downloading">Checking it against the release\'s checksum and VueGram TV\'s signing key…</string>
     <string name="update_installing">Handing the update to Android…</string>
     <string name="update_failed_title">The update was not installed</string>
     <string name="update_install_failed">The update was not installed: %1$s</string>
@@ -105,8 +105,8 @@
 
     <string name="action_retry">Try again</string>
     <plurals name="error_slow_down">
-        <item quantity="one">Telegram asked VueGram to slow down. Try again in %1$d second.</item>
-        <item quantity="other">Telegram asked VueGram to slow down. Try again in %1$d seconds.</item>
+        <item quantity="one">Telegram asked VueGram TV to slow down. Try again in %1$d second.</item>
+        <item quantity="other">Telegram asked VueGram TV to slow down. Try again in %1$d seconds.</item>
     </plurals>
     <string name="error_network">Can\'t reach Telegram. Check the TV\'s internet connection, then try again.</string>
     <string name="error_other">Telegram said: %1$s</string>
@@ -122,18 +122,18 @@
     <string name="settings_messages">Show messages</string>
     <string name="settings_messages_summary">Chats show all their messages (text, photos, videos and files), not only videos.</string>
     <string name="settings_update">Check for updates</string>
-    <string name="settings_update_summary">You have VueGram %1$s. Looks for a newer version on GitHub.</string>
-    <string name="settings_update_checking">Checking GitHub for a newer VueGram…</string>
-    <string name="settings_update_latest">VueGram %1$s is the latest version.</string>
+    <string name="settings_update_summary">You have VueGram TV %1$s. Looks for a newer version on GitHub.</string>
+    <string name="settings_update_checking">Checking GitHub for a newer VueGram TV…</string>
+    <string name="settings_update_latest">VueGram TV %1$s is the latest version.</string>
     <string name="settings_crash">Last crash report</string>
-    <string name="settings_crash_summary">VueGram closed unexpectedly %1$s. OK shows what happened (it stays on this TV).</string>
+    <string name="settings_crash_summary">VueGram TV closed unexpectedly %1$s. OK shows what happened (it stays on this TV).</string>
     <string name="settings_crash_delete">Delete report</string>
     <string name="settings_logout">Log out</string>
     <string name="settings_logout_summary">Sign this TV out of Telegram.</string>
     <string name="settings_logout_confirm">This TV will be signed out of Telegram, and your watch history, pinned and hidden chats are deleted from it. Your settings stay; to sign in again, scan a new QR code.</string>
 
     <string name="settings_language">Language</string>
-    <string name="settings_language_summary">VueGram follows the TV\'s language, or the one you pick here.</string>
+    <string name="settings_language_summary">VueGram TV follows the TV\'s language, or the one you pick here.</string>
     <string name="settings_language_system">The TV\'s language</string>
 
     <string name="label_video_message">Video message</string>
@@ -158,12 +158,12 @@
     <string name="onboarding_step">Step %1$d of %2$d</string>
     <string name="onboarding_wait">One moment…</string>
     <string name="onboarding_ready">You\'re in</string>
-    <string name="onboarding_welcome_title">Welcome to VueGram</string>
+    <string name="onboarding_welcome_title">Welcome to VueGram TV</string>
     <string name="onboarding_welcome_body">Your Telegram channels and groups, on the big screen. Setting up takes about two minutes: your Telegram API keys, then a QR code to scan with your phone.</string>
     <string name="onboarding_get_started">Get started</string>
     <string name="onboarding_language">Language: %1$s</string>
     <string name="onboarding_keys_title">Your Telegram API keys</string>
-    <string name="onboarding_keys_body">VueGram connects to Telegram with your own API ID and hash. They\'re free: on my.telegram.org, log in with your phone number, open API development tools and create an app (any name will do). Then send the two values to this TV.</string>
+    <string name="onboarding_keys_body">VueGram TV connects to Telegram with your own API ID and hash. They\'re free: on my.telegram.org, log in with your phone number, open API development tools and create an app (any name will do). Then send the two values to this TV.</string>
     <string name="onboarding_keys_qr_caption">Scan with your phone\'s camera. A page opens where you can get the keys and send them to this TV. Your phone needs to be on the same Wi-Fi.</string>
     <string name="onboarding_type_keys">Type them with the remote</string>
     <string name="onboarding_send_from_phone">Send them from my phone</string>
@@ -198,14 +198,14 @@
     <string name="keydrop_invalid">That doesn\'t look right: the API ID is a number, the API hash 32 letters and digits.</string>
 
     <string name="update_ready_pill">Update ready: %1$s</string>
-    <string name="update_ready_title">VueGram %1$s is ready to install</string>
+    <string name="update_ready_title">VueGram TV %1$s is ready to install</string>
     <string name="update_install_now">Install now</string>
-    <string name="update_installing_title">Installing VueGram %1$s</string>
-    <string name="update_not_signed">The downloaded update isn\'t signed with VueGram\'s key, so it wasn\'t installed.</string>
-    <string name="whats_new_title">What\'s new in VueGram %1$s</string>
-    <string name="whats_new_fallback">VueGram was updated to %1$s.</string>
+    <string name="update_installing_title">Installing VueGram TV %1$s</string>
+    <string name="update_not_signed">The downloaded update isn\'t signed with VueGram TV\'s key, so it wasn\'t installed.</string>
+    <string name="whats_new_title">What\'s new in VueGram TV %1$s</string>
+    <string name="whats_new_fallback">VueGram TV was updated to %1$s.</string>
     <string name="settings_auto_update">Automatic updates</string>
-    <string name="settings_auto_update_summary">Download new versions in the background and ask once to install them. On a metered connection, VueGram only tells you about them.</string>
+    <string name="settings_auto_update_summary">Download new versions in the background and ask once to install them. On a metered connection, VueGram TV only tells you about them.</string>
 
     <string name="player_up_next">Up next</string>
     <plurals name="player_up_next_in">
@@ -246,7 +246,7 @@
     <string name="onboarding_keys_wifi">📶 Your phone must be on the same Wi-Fi as this TV, not on mobile data.</string>
 
     <!-- About, at the bottom of Settings. -->
-    <string name="settings_about">About VueGram</string>
+    <string name="settings_about">About VueGram TV</string>
     <string name="settings_about_summary">Version %1$s, the website, help and licences.</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_tagline">Your Telegram channels and groups, on the big screen.</string>
