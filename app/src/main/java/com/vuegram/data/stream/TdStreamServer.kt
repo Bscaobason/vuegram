@@ -90,6 +90,14 @@ object TdStreamServer {
     private val prefetchPool = Executors.newSingleThreadExecutor { task ->
         Thread(task, "td-stream-prefetch").apply { isDaemon = true }
     }
+    /**
+     * One thread for the loopback probe in [start]: a socket connect on the calling thread crashes
+     * the app when that thread is the main thread (NetworkOnMainThreadException), and start() is
+     * called from a tap. Kept apart from the prefetch thread so a slow download never delays it.
+     */
+    private val probePool = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "td-stream-probe").apply { isDaemon = true }
+    }
 
     @Volatile private var currentFileId = 0
     @Volatile private var currentToken = ""
@@ -115,9 +123,20 @@ object TdStreamServer {
         // The player connects to this socket over plain HTTP. If the device itself blocks the
         // loopback connection (a proxy, a VPN, a locked-down profile), the player fails at once
         // (2001 at 0ms) and nothing in the player can say why — so prove the socket is reachable
-        // from this process first, with a plain socket, and record the answer for Send log. A
+        // from this process, with a plain socket, and record the answer for Send log. A
         // bogus token gets a 404, which is the proof: the server answered.
-        StreamDiagnostics.recordProbe("port=${socket.localPort} probe=${probe(socket.localPort)}")
+        //
+        // The probe runs off the calling thread: start() is called from a tap on the main
+        // thread, and a socket connect there crashes the app (NetworkOnMainThreadException —
+        // 1.3.3 did exactly that). The result lands in Send log a moment after playback starts
+        // instead of before it. The probe must never be able to break playback again, so a
+        // failure of any kind is recorded as a probe failure, never thrown.
+        val port = socket.localPort
+        try {
+            probePool.execute { StreamDiagnostics.recordProbe("port=$port probe=${probe(port)}") }
+        } catch (e: Exception) {
+            StreamDiagnostics.recordProbe("port=$port probe=FAIL ${e.javaClass.simpleName}: ${e.message}")
+        }
         StreamKeepAliveService.start(context)
         return "http://127.0.0.1:${socket.localPort}/stream/$currentToken"
     }
@@ -125,6 +144,8 @@ object TdStreamServer {
     /**
      * A plain-socket HEAD against our own server: it answers 404 to a bogus token, which proves the
      * socket is listening and reachable from this process. Returns "ok" or the failure in plain words.
+     * Only ever called off the main thread (from the probe thread in [start]): a socket connect on
+     * the main thread throws NetworkOnMainThreadException and would crash the app.
      */
     private fun probe(port: Int): String {
         return try {
@@ -138,7 +159,9 @@ object TdStreamServer {
                 val firstLine = socket.getInputStream().bufferedReader(Charsets.US_ASCII).readLine()
                 if (firstLine?.startsWith("HTTP/1.1 404") == true) "ok" else "unexpected reply: $firstLine"
             }
-        } catch (e: IOException) {
+        } catch (e: Exception) {
+            // Any failure, including NetworkOnMainThreadException if this ever ran on the main
+            // thread again, is a probe result, never a crash: the caller records it and plays on.
             "FAIL ${e.javaClass.simpleName}: ${e.message}"
         }
     }
