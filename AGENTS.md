@@ -62,7 +62,7 @@ Notes for coding agents working on VueGram TV. People should start with `README.
 ## Two apps
 
 VueGram TV and VueGram (phone) are two installs from one codebase (Gradle product flavors, dimension `device`,
-`appVersion` 1.3.0): the TV keeps applicationId `com.basoncao.vuegramtv`, the phone is `com.basoncao.vuegram`,
+`appVersion` 1.3.1): the TV keeps applicationId `com.basoncao.vuegramtv`, the phone is `com.basoncao.vuegram`,
 so each updates in place and a problem in one never ships in the other. Both are signed with the same release
 key; each flavor's in-app updater only picks its own files from a release (`UPDATE_ASSET_PREFIX`: `vuegram-tv`
 for the TV, `vuegram` for the phone; `Updates.chooseApk` takes the prefix, and `scripts/release.sh` publishes
