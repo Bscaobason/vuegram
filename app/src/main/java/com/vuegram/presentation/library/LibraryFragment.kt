@@ -139,6 +139,15 @@ class LibraryFragment : Fragment(R.layout.fragment_library), VoiceSearchHost, Ba
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        // Recreated (Android ended the screen): the viewer's place in the list comes back with it, so the rebuild
+        // below focuses the same card instead of the top row. (A fold no longer recreates this screen at all — the
+        // main screen handles the fold — this is for when Android ends it anyway.)
+        savedInstanceState?.let {
+            focusedKey = it.getString(KEY_FOCUSED)
+            showHidden = it.getBoolean(KEY_SHOW_HIDDEN, false)
+            if (it.containsKey(KEY_FOLDER)) currentFolder = it.getInt(KEY_FOLDER)
+            if (focusedKey != null) viewerMoved = true
+        }
         val list = view.findViewById<RecyclerView>(R.id.grid).also { grid = it }
         val container = view.findViewById<FrameLayout>(R.id.grid_container)
         title = view.findViewById(R.id.hero_title)
@@ -322,6 +331,13 @@ class LibraryFragment : Fragment(R.layout.fragment_library), VoiceSearchHost, Ba
         Folders.removeListener(onFolders)
         WatchHistory.removeListener(onHistory)
         super.onDestroyView()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        focusedKey?.let { outState.putString(KEY_FOCUSED, it) }
+        outState.putBoolean(KEY_SHOW_HIDDEN, showHidden)
+        currentFolder?.let { outState.putInt(KEY_FOLDER, it) }
     }
 
     /** Looks up the videos on Continue Watching again (titles and thumbnails come from Telegram). */
@@ -854,5 +870,9 @@ class LibraryFragment : Fragment(R.layout.fragment_library), VoiceSearchHost, Ba
         private const val CONTINUE_MAX = 10
         /** How many layouts [focusRow] waits for its card before giving up. */
         private const val MAX_FOCUS_ATTEMPTS = 3
+        /** What onSaveInstanceState keeps: the focused card, the hidden list, and the folder tab. */
+        private const val KEY_FOCUSED = "focused_key"
+        private const val KEY_SHOW_HIDDEN = "show_hidden"
+        private const val KEY_FOLDER = "folder"
     }
 }
