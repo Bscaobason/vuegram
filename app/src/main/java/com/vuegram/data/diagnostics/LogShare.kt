@@ -67,6 +67,11 @@ object LogShare {
             appendLine(failure)
             appendLine()
         }
+        StreamDiagnostics.lastServerProbe?.let { probe ->
+            appendLine("=== Stream server probe ===")
+            appendLine(probe)
+            appendLine()
+        }
         appendLine("=== Logcat (this app only) ===")
         append(logcat)
     }
