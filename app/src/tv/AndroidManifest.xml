@@ -2,6 +2,16 @@
 <!-- VueGram TV only: the Leanback launcher. The phone flavor declares PhoneMainActivity instead, so this
      app has no phone entry point at all. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- TV-only hardware: Leanback support and no touchscreen requirement. These live here, not in the
+         shared manifest, so the phone flavor's merged manifest never claims Leanback support — lint
+         would otherwise flag the phone app for having no Leanback launcher. -->
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <uses-feature
+        android:name="android.software.leanback"
+        android:required="false" />
+
     <application>
         <!-- Folding (or rotating) must not destroy this screen: the library, the open chat and anything typed in
              onboarding all live here, and a foldable changes size, smallest width and layout when it folds. The

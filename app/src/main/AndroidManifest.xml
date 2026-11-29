@@ -19,13 +19,6 @@
         </intent>
     </queries>
 
-    <uses-feature
-        android:name="android.hardware.touchscreen"
-        android:required="false" />
-    <uses-feature
-        android:name="android.software.leanback"
-        android:required="false" />
-
     <!-- No backups: the Telegram login (TDLib's session), the API keys and the watch history stay on this TV. -->
     <application
         android:name=".app.VueGramApp"
