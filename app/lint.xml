@@ -6,6 +6,23 @@
     <issue id="LintError">
         <ignore path="**/org/drinkless/tdlib/TdApi.java" />
     </issue>
+    <!-- The phone flavor is intentionally NOT a TV app: no Leanback launcher, no leanback uses-feature, touchscreen
+         required. But the shared app theme extends Theme.Leanback, so lint still treats the phone variant as a TV app
+         and raises these three TV checks at the two manifest files below. Scoped to those two files only: the TV
+         flavor keeps all three checks, and a TV regression would still be reported at src/tv/AndroidManifest.xml,
+         which is not ignored here. -->
+    <issue id="MissingLeanbackLauncher">
+        <ignore path="src/main/AndroidManifest.xml" />
+        <ignore path="src/phone/AndroidManifest.xml" />
+    </issue>
+    <issue id="MissingLeanbackSupport">
+        <ignore path="src/main/AndroidManifest.xml" />
+        <ignore path="src/phone/AndroidManifest.xml" />
+    </issue>
+    <issue id="ImpliedTouchscreenHardware">
+        <ignore path="src/main/AndroidManifest.xml" />
+        <ignore path="src/phone/AndroidManifest.xml" />
+    </issue>
     <!-- Raised for Glide's NotificationTarget, which VueGram never uses. The stream keep-alive service's notification
          is a foreground-service notification, which Android allows without POST_NOTIFICATIONS. -->
     <issue id="NotificationPermission" severity="ignore" />
