@@ -27,6 +27,7 @@ import com.vuegram.data.settings.AppSettings
 import com.vuegram.data.update.Updates
 import com.vuegram.domain.model.MediaItem
 import com.vuegram.presentation.chat.VideoCardAdapter
+import com.vuegram.presentation.player.MpvHost
 import com.vuegram.presentation.player.Player
 import com.vuegram.presentation.ui.StatusText
 import com.vuegram.presentation.update.UpdateDialogs
@@ -67,7 +68,7 @@ class PhoneLibraryFragment : Fragment(R.layout.fragment_phone_library), BackHand
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        mode = (activity as? PhoneMainActivity)?.layoutMode() ?: PhoneLayoutMode.SINGLE
+        mode = (activity as? PhoneHost)?.layoutMode() ?: PhoneLayoutMode.SINGLE
         view.findViewById<TextView>(R.id.phone_title).setText(R.string.library_title)
         StatusText.followConnection(view.findViewById(R.id.connection))
         view.findViewById<Button>(R.id.refresh).setOnClickListener { refresh() }
@@ -305,8 +306,8 @@ class PhoneLibraryFragment : Fragment(R.layout.fragment_phone_library), BackHand
 
     private fun playContinue(item: MediaItem) {
         val entry = continueEntries.firstOrNull { it.chatId == item.chatId && it.messageId == item.messageId }
-        (activity as? PhoneMainActivity)?.let {
-            Player.play(it, it.playerLauncher, item, entry?.chatTitle.orEmpty())
+        (activity as? MpvHost)?.let {
+            Player.play(requireContext(), it.playerLauncher, item, entry?.chatTitle.orEmpty())
         }
     }
 

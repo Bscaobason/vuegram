@@ -46,7 +46,7 @@ android {
 
     // The one place the version is set. versionCode follows it (1.2.3 -> 10203), so the two can't drift and it only
     // goes up; Android refuses an update whose versionCode is not higher. Each part stays below 100.
-    val appVersion = "1.2.0"
+    val appVersion = "1.3.0"
     val appVersionCode = appVersion.split(".").map { it.toInt() }.also { parts ->
         require(parts.size == 3 && parts.all { it in 0..99 }) { "appVersion must look like 1.2.3, each part below 100" }
     }.let { (major, minor, patch) -> major * 10000 + minor * 100 + patch }
@@ -102,6 +102,28 @@ android {
         // Where the in-app updater looks for new releases (owner/repo on GitHub).
         buildConfigField("String", "UPDATE_REPO", "\"Bscaobason/vuegram\"")
 
+    }
+
+    // Two apps from one codebase, so a problem in one never ships in the other: the TV keeps its package
+    // (com.basoncao.vuegramtv) and Leanback launcher, the phone is a separate install (com.basoncao.vuegram)
+    // with its own launcher and name. Shared code stays in the main source set; each flavor adds only its
+    // launcher activity and manifest (app/src/tv, app/src/phone). APP_LABEL is the name the app calls itself
+    // in logs and crash reports; UPDATE_ASSET_PREFIX is the file name its in-app updater looks for in a
+    // release (vuegram-tv-*.apk for the TV, vuegram-*.apk for the phone).
+    flavorDimensions += "device"
+    productFlavors {
+        create("tv") {
+            dimension = "device"
+            applicationId = "com.basoncao.vuegramtv"
+            buildConfigField("String", "APP_LABEL", "\"VueGram TV\"")
+            buildConfigField("String", "UPDATE_ASSET_PREFIX", "\"vuegram-tv\"")
+        }
+        create("phone") {
+            dimension = "device"
+            applicationId = "com.basoncao.vuegram"
+            buildConfigField("String", "APP_LABEL", "\"VueGram\"")
+            buildConfigField("String", "UPDATE_ASSET_PREFIX", "\"vuegram\"")
+        }
     }
 
     buildTypes {

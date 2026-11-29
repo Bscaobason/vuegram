@@ -10,7 +10,7 @@ Thanks for helping. The full guide is on the docs site:
   One topic per pull request. Before you push, run:
 
   ```sh
-  ./gradlew testDebugUnitTest lintDebug assembleDebug
+  ./gradlew testTvDebugUnitTest testPhoneDebugUnitTest lint assembleDebug
   ```
 
   CI runs the same, and lint must stay at zero errors. UI changes need a screenshot from a real TV, and a note of the

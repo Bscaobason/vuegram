@@ -20,27 +20,18 @@ import com.vuegram.data.stream.TdStreamServer
 import com.vuegram.data.login.Login
 import com.vuegram.presentation.library.LibraryFragment
 import com.vuegram.presentation.onboarding.OnboardingFragment
+import com.vuegram.presentation.player.MpvHost
 import com.vuegram.presentation.player.Player
 import kotlinx.coroutines.launch
 
-/** A screen that wants Back first, e.g. to clear a search before leaving. Returns true when it used it. */
-interface BackHandler {
-    fun onBack(): Boolean
-}
-
-/** A screen with a search field: the remote's Search key starts voice search there. */
-interface VoiceSearchHost {
-    fun startVoiceSearch()
-}
-
-class MainActivity : FragmentActivity() {
+class MainActivity : FragmentActivity(), MpvHost {
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.wrap(newBase))
     }
 
     /** Opens mpv and records where it stopped when it closes. */
-    val playerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+    override val playerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         Player.onResult(result)
     }
 
@@ -150,10 +141,3 @@ class MainActivity : FragmentActivity() {
 
 /** How long after the first Back on the library a second one closes VueGram. */
 private const val EXIT_WINDOW_MS = 2_000L
-
-/**
- * True when a restored MainActivity must drop its saved screens: only while TDLib itself is starting again (Android
- * ended VueGram in the background). While the viewer is mid-sign-in the saved onboarding screen — and whatever they
- * typed in it — is kept, and once signed in the saved library and chat screens are kept too.
- */
-internal fun shouldDropSavedState(loginState: Login.State): Boolean = loginState == Login.State.Starting

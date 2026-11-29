@@ -23,7 +23,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.vuegram.R
 import com.vuegram.app.BackHandler
-import com.vuegram.app.MainActivity
+import com.vuegram.presentation.player.MpvHost
 import com.vuegram.app.VoiceSearchHost
 import com.vuegram.data.history.WatchHistory
 import com.vuegram.data.library.ChatKind
@@ -515,16 +515,16 @@ class LibraryFragment : Fragment(R.layout.fragment_library), VoiceSearchHost, Ba
     private fun onRowClicked(row: LibraryRow) {
         when (row) {
             is LibraryRow.Chat -> openChat(row.chat)
-            is LibraryRow.Continue -> (activity as? MainActivity)?.let {
-                Player.play(it, it.playerLauncher, row.media, row.entry.chatTitle)
+            is LibraryRow.Continue -> (activity as? MpvHost)?.let {
+                Player.play(requireContext(), it.playerLauncher, row.media, row.entry.chatTitle)
             }
-            is LibraryRow.Recent -> (activity as? MainActivity)?.let {
-                Player.play(it, it.playerLauncher, row.media, row.chatTitle)
+            is LibraryRow.Recent -> (activity as? MpvHost)?.let {
+                Player.play(requireContext(), it.playerLauncher, row.media, row.chatTitle)
             }
             // The rest of the channel's row plays next, oldest first after this one.
-            is LibraryRow.ChannelVideo -> (activity as? MainActivity)?.let {
+            is LibraryRow.ChannelVideo -> (activity as? MpvHost)?.let {
                 Player.play(
-                    it, it.playerLauncher, row.media, row.chat.title,
+                    requireContext(), it.playerLauncher, row.media, row.chat.title,
                     upNext = Player.upNext(row.media, row.row), previous = Player.previous(row.media, row.row)
                 )
             }

@@ -15,6 +15,10 @@ import com.vuegram.R
 /**
  * Keeps VueGram's process (and so TdStreamServer) alive while the external player has the screen: on a TV low on
  * memory, Android would otherwise kill the backgrounded app in the middle of an episode.
+ *
+ * Android 12 kills the whole app if a service started with startForegroundService() does not call startForeground()
+ * within seconds — so [goForeground] runs first in onCreate, before any other work, and a failure while building
+ * the notification must never stop it: it falls back to a bare notification and still calls startForeground().
  */
 class StreamKeepAliveService : Service() {
 
@@ -35,19 +39,34 @@ class StreamKeepAliveService : Service() {
     private fun goForeground() {
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL, getString(R.string.stream_channel), NotificationManager.IMPORTANCE_LOW)
-            )
+            try {
+                manager?.createNotificationChannel(
+                    NotificationChannel(CHANNEL, getString(R.string.stream_channel), NotificationManager.IMPORTANCE_LOW)
+                )
+            } catch (e: Exception) {
+                // A missing channel only hides the notification; the service still has to go foreground.
+                Log.w("TdStream", "could not create the stream channel", e)
+            }
         }
-        val notification = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this))
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.stream_notification))
-            .setSmallIcon(android.R.drawable.ic_media_play)
-            .build()
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(ID, notification)
+        val notification = try {
+            (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this))
+                .setContentTitle(getString(R.string.app_name))
+                .setContentText(getString(R.string.stream_notification))
+                .setSmallIcon(android.R.drawable.ic_media_play)
+                .build()
+        } catch (e: Exception) {
+            Log.w("TdStream", "could not build the stream notification", e)
+            Notification()
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            } else {
+                startForeground(ID, notification)
+            }
+        } catch (e: Exception) {
+            // Nothing else can be done here, but never let it take the app down with it.
+            Log.e("TdStream", "could not start the keep-alive service in the foreground", e)
         }
     }
 

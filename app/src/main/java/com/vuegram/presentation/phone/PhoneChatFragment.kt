@@ -43,6 +43,7 @@ import com.vuegram.domain.model.MediaItem
 import com.vuegram.presentation.chat.MessageFeedAdapter
 import com.vuegram.presentation.chat.PhotoViewerFragment
 import com.vuegram.presentation.chat.VideoCardAdapter
+import com.vuegram.presentation.player.MpvHost
 import com.vuegram.presentation.player.Player
 import com.vuegram.presentation.ui.Images
 import com.vuegram.presentation.ui.StatusText
@@ -374,8 +375,8 @@ class PhoneChatFragment : Fragment(R.layout.fragment_phone_chat), BackHandler {
     }
 
     private fun play(item: MediaItem) {
-        (activity as? PhoneMainActivity)?.let {
-            Player.play(it, it.playerLauncher, item, titleOf(item), upNext = upNext(item), previous = previous(item))
+        (activity as? MpvHost)?.let {
+            Player.play(requireContext(), it.playerLauncher, item, titleOf(item), upNext = upNext(item), previous = previous(item))
         }
     }
 
@@ -424,29 +425,46 @@ class PhoneChatFragment : Fragment(R.layout.fragment_phone_chat), BackHandler {
             .commit()
     }
 
-    /** Long press on a video: play it in mpv, from the start, or change whether it counts as watched. */
+    /** Long press on a video: play it in mpv, from the start, or change whether it counts as watched. A video
+     * already downloaded also offers to delete the exported copy. */
     private fun showVideoMenu(item: MediaItem) {
-        val main = activity as? PhoneMainActivity ?: return
+        val main = activity as? MpvHost ?: return
         val watched = WatchHistory.get(item.chatId, item.messageId)?.watched == true
-        val actions = listOf(
+        val actions = mutableListOf(
             getString(R.string.menu_play_mpv) to {
-                Player.play(main, main.playerLauncher, item, titleOf(item), useMpv = true)
+                Player.play(requireContext(), main.playerLauncher, item, titleOf(item), useMpv = true)
             },
             getString(R.string.menu_from_start) to {
-                Player.play(main, main.playerLauncher, item, titleOf(item), fromStart = true, upNext = upNext(item), previous = previous(item))
+                Player.play(requireContext(), main.playerLauncher, item, titleOf(item), fromStart = true, upNext = upNext(item), previous = previous(item))
             },
             getString(R.string.menu_download) to { downloadVideo(item) },
-            getString(if (watched) R.string.menu_mark_unwatched else R.string.menu_mark_watched) to {
-                WatchHistory.setWatched(
-                    item.chatId, item.messageId, item.title, titleOf(item), item.durationSeconds * 1000L, !watched
-                )
-            }
         )
-        AlertDialog.Builder(main, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        DownloadedFiles.find(requireContext(), VideoDownload.fileNameFor(item.title, item.messageId))?.let { file ->
+            actions += getString(R.string.menu_delete_download) to { confirmDeleteDownload(file) }
+        }
+        actions += getString(if (watched) R.string.menu_mark_unwatched else R.string.menu_mark_watched) to {
+            WatchHistory.setWatched(
+                item.chatId, item.messageId, item.title, titleOf(item), item.durationSeconds * 1000L, !watched
+            )
+        }
+        AlertDialog.Builder(requireContext(), android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(item.title)
             .setItems((actions.map { it.first } + getString(R.string.menu_cancel)).toTypedArray()) { _, which ->
                 actions.getOrNull(which)?.second?.invoke()
             }
+            .show()
+    }
+
+    private fun confirmDeleteDownload(file: DownloadedFile) {
+        AlertDialog.Builder(requireContext(), android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(R.string.downloads_delete_title)
+            .setMessage(getString(R.string.downloads_delete_confirm, file.name))
+            .setPositiveButton(R.string.downloads_delete) { _, _ ->
+                if (DownloadedFiles.delete(requireContext(), file)) {
+                    Toast.makeText(requireContext(), R.string.downloads_deleted, Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(R.string.menu_cancel, null)
             .show()
     }
 

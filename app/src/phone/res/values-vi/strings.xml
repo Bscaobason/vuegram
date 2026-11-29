@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VueGram (điện thoại) only: xem ghi chú ở res/values/strings.xml của flavor này. -->
+<resources>
+    <string name="menu_hide">Ẩn khỏi VueGram</string>
+    <string name="menu_unhide">Hiện lại trong VueGram</string>
+    <string name="update_title">Đã có VueGram %1$s (bạn đang dùng %2$s)</string>
+    <string name="update_no_notes">Đã có phiên bản mới của VueGram.</string>
+    <string name="update_permission_title">Cho phép VueGram cài đặt bản cập nhật</string>
+    <string name="update_permission_message">Android chỉ hỏi một lần. Ở màn hình tiếp theo, bật “Cho phép từ nguồn này” cho VueGram, nhấn Back, rồi chọn Cập nhật lại.</string>
+    <string name="update_no_settings">Điện thoại này không có màn hình “Cài đặt ứng dụng không xác định” cho VueGram.</string>
+    <string name="update_downloading_title">Đang tải VueGram %1$s</string>
+    <string name="update_downloading">Đang kiểm tra với mã checksum của bản phát hành và khóa ký của VueGram…</string>
+    <string name="update_ready_title">VueGram %1$s đã sẵn sàng để cài</string>
+    <string name="update_installing_title">Đang cài VueGram %1$s</string>
+    <string name="update_not_signed">Bản cập nhật tải về không được ký bằng khóa của VueGram nên không được cài.</string>
+    <string name="whats_new_title">Có gì mới trong VueGram %1$s</string>
+    <string name="whats_new_fallback">VueGram đã được cập nhật lên %1$s.</string>
+    <plurals name="error_slow_down">
+        <item quantity="one">Telegram yêu cầu VueGram chậm lại. Thử lại sau %1$d giây.</item>
+        <item quantity="other">Telegram yêu cầu VueGram chậm lại. Thử lại sau %1$d giây.</item>
+    </plurals>
+    <string name="error_network">Không kết nối được Telegram. Kiểm tra mạng của điện thoại rồi thử lại.</string>
+    <string name="settings_update_summary">Bạn đang dùng VueGram %1$s. Tìm phiên bản mới hơn trên GitHub.</string>
+    <string name="settings_update_checking">Đang kiểm tra GitHub để tìm VueGram mới hơn…</string>
+    <string name="settings_update_latest">VueGram %1$s đã là phiên bản mới nhất.</string>
+    <string name="settings_crash_summary">VueGram đã đóng bất ngờ vào %1$s. Nhấn OK để xem chuyện gì đã xảy ra (chỉ lưu trên điện thoại này).</string>
+    <string name="settings_logout_summary">Đăng xuất điện thoại này khỏi Telegram.</string>
+    <string name="settings_logout_confirm">Điện thoại này sẽ được đăng xuất khỏi Telegram, lịch sử xem, kênh đã ghim và kênh đã ẩn sẽ bị xóa khỏi điện thoại. Cài đặt vẫn giữ nguyên; để đăng nhập lại, dùng số điện thoại.</string>
+    <string name="settings_language_summary">VueGram dùng ngôn ngữ của điện thoại, hoặc ngôn ngữ bạn chọn ở đây.</string>
+    <string name="settings_language_system">Ngôn ngữ của điện thoại</string>
+    <string name="settings_auto_update_summary">Tải phiên bản mới trong nền và hỏi một lần để cài. Với mạng tính phí theo dung lượng, VueGram chỉ báo cho bạn biết.</string>
+    <string name="settings_fast_streaming_summary">Bộ đệm phát lớn hơn, video đang phát được tải trước vào bộ nhớ đệm trong khi phát, và video tiếp theo được chuẩn bị sẵn. Tốn nhiều RAM và dữ liệu hơn.</string>
+    <string name="settings_about">Về VueGram</string>
+    <string name="onboarding_welcome_title">Chào mừng đến với VueGram</string>
+</resources>

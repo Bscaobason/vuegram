@@ -10,8 +10,8 @@
 set -euo pipefail
 
 # SHA-256 of VueGram's release certificate. A build signed with anything else is refused: the app would refuse it too.
-EXPECTED_CERT="7b69b3ef239f7f9d80e3b1d11eebabaa75fb0cb7232e9327bcae298652d2da1b"
-REPO="vuegram/vuegram"
+EXPECTED_CERT="95f2a24c27f443b984d0b5ef0184a2d76a2a09cab658068b8e7e49367acbca16"
+REPO="Bscaobason/vuegram"
 
 publish=0
 [ "${1:-}" = "--publish" ] && publish=1
@@ -47,18 +47,22 @@ done
 [ -n "$apksigner" ] || die "apksigner not found under $sdk/build-tools"
 
 echo "release: building VueGram $version (versionCode $code)"
-./gradlew --no-daemon -q --console=plain testDebugUnitTest assembleRelease
+./gradlew --no-daemon -q --console=plain testTvDebugUnitTest testPhoneDebugUnitTest assembleRelease
 
-# Three APKs: one per processor type (what the updater downloads) and a universal one (vuegram.com/get, first
-# installs). Their names don't carry the version, so github.com/.../releases/latest/download/vuegram.apk always works.
-out=app/build/outputs/apk/release
+# Six APKs, three per app: one per processor type (what the in-app updater downloads) and a universal one
+# (vuegram.com/get, first installs). Their names don't carry the version, so
+# github.com/.../releases/latest/download/vuegram.apk always works. The TV's files start with vuegram-tv,
+# the phone's with vuegram, so each app's updater only ever picks its own.
+out=app/build/outputs/apk
 mkdir -p dist
 rm -f dist/vuegram*.apk dist/vuegram*.apk.sha256
 files=()
-for pair in "universal:vuegram.apk" "armeabi-v7a:vuegram-armeabi-v7a.apk" "arm64-v8a:vuegram-arm64-v8a.apk"; do
-    abi=${pair%%:*}
-    name=${pair#*:}
-    apk="$out/app-$abi-release.apk"
+for pair in "tv:universal:vuegram-tv.apk" "tv:armeabi-v7a:vuegram-tv-armeabi-v7a.apk" "tv:arm64-v8a:vuegram-tv-arm64-v8a.apk" "phone:universal:vuegram.apk" "phone:armeabi-v7a:vuegram-armeabi-v7a.apk" "phone:arm64-v8a:vuegram-arm64-v8a.apk"; do
+    flavor=${pair%%:*}
+    rest=${pair#*:}
+    abi=${rest%%:*}
+    name=${rest#*:}
+    apk="$out/$flavor/release/app-$flavor-$abi-release.apk"
     [ -f "$apk" ] || die "no $apk: is the release signing configured?"
     certs=$("$apksigner" verify --print-certs "$apk" 2>&1) || die "apksigner could not verify $apk: $certs"
     cert=$(printf '%s\n' "$certs" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d '\r')
@@ -83,7 +87,7 @@ else
 
 To publish on https://github.com/$REPO/releases/new (after $REPO's main has this version):
   tag $tag on main, title "VueGram $version",
-  attach all six files in dist/ (each APK with its .sha256: the app refuses an update without its checksum),
+  attach all twelve files in dist/ (each APK with its .sha256: the app refuses an update without its checksum),
   write what changed, and publish it as the latest release (not a pre-release or draft).
 STEPS
 fi

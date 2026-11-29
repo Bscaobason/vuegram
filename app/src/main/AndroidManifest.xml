@@ -19,13 +19,6 @@
         </intent>
     </queries>
 
-    <uses-feature
-        android:name="android.hardware.touchscreen"
-        android:required="false" />
-    <uses-feature
-        android:name="android.software.leanback"
-        android:required="false" />
-
     <!-- No backups: the Telegram login (TDLib's session), the API keys and the watch history stay on this TV. -->
     <application
         android:name=".app.VueGramApp"
@@ -33,47 +26,13 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:localeConfig="@xml/locales_config"
-        android:banner="@drawable/vg_banner"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.VueGram">
-        <!-- Folding (or rotating) must not destroy this screen: the library, the open chat and anything typed in
-             onboarding all live here, and a foldable changes size, smallest width and layout when it folds. The
-             orientation lock lives in MainActivity instead (landscape on a TV only); a phone follows the device. -->
-        <activity
-            android:name=".app.MainActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:launchMode="singleTask">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <!-- The TV's launcher only: a phone opens PhoneMainActivity instead, so it never
-                     lands on the remote-driven screens. -->
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
-        </activity>
-
-        <!-- VueGram on a phone: the same app, with a touch interface that folds and unfolds.
-             No orientation lock, and every fold-related change is handled, so folding or unfolding
-             never restarts it (and never stops the player). The keyboard shrinks the screen instead
-             of covering the login fields. -->
-        <activity
-            android:name=".presentation.phone.PhoneMainActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:launchMode="singleTask"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+        <!-- The launcher activities live in the flavor manifests (app/src/tv, app/src/phone): each app
+             declares only its own entry point, so the TV app has no phone launcher and vice versa. -->
 
         <!-- Sharing a downloaded video with the phone's video player (Android 9 and older, where the
              export lives outside MediaStore). -->

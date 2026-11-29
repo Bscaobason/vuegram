@@ -79,6 +79,7 @@
     <string name="downloads_delete_confirm">Xóa %1$s khỏi mục Đã tải?</string>
     <string name="downloads_delete">Xóa</string>
     <string name="downloads_deleted">Đã xóa</string>
+    <string name="menu_delete_download">Xóa bản đã tải</string>
     <string name="player_seek_label">%1$s  ·  %2$s</string>
     <string name="player_cannot_play">Định dạng video này không phát được ở đây, và mpv chưa được cài.</string>
     <string name="player_local_cannot_play">File đã tải này không phát được.</string>
@@ -139,6 +140,11 @@
     <string name="settings_crash">Báo cáo lỗi gần nhất</string>
     <string name="settings_crash_summary">VueGram TV đã đóng bất ngờ vào %1$s. Nhấn OK để xem chuyện gì đã xảy ra (chỉ lưu trên TV này).</string>
     <string name="settings_crash_delete">Xóa báo cáo</string>
+    <string name="settings_send_log">Gửi log</string>
+    <string name="settings_send_log_summary">Lưu nhật ký của app rồi gửi cho người làm app (qua Telegram, email…).</string>
+    <string name="settings_send_log_saved_title">Đã lưu log</string>
+    <string name="settings_send_log_saved">Đã lưu vào %1$s. Gửi file đó cho người làm app nhé.</string>
+    <string name="settings_send_log_failed">Không lưu được log.</string>
     <string name="settings_logout">Đăng xuất</string>
     <string name="settings_logout_summary">Đăng xuất TV này khỏi Telegram.</string>
     <string name="settings_logout_confirm">TV này sẽ được đăng xuất khỏi Telegram, lịch sử xem, kênh đã ghim và kênh đã ẩn sẽ bị xóa khỏi TV. Cài đặt vẫn giữ nguyên; để đăng nhập lại, quét mã QR mới.</string>

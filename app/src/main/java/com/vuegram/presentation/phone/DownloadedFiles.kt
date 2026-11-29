@@ -40,6 +40,10 @@ object DownloadedFiles {
             file.file?.delete() == true
         }
 
+    /** The exported copy of [displayName], if it is in Downloads/VueGram TV. */
+    fun find(context: Context, displayName: String): DownloadedFile? =
+        list(context).firstOrNull { it.name == displayName }
+
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun listViaMediaStore(context: Context): List<DownloadedFile> {
         val found = mutableListOf<DownloadedFile>()

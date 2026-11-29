@@ -23,6 +23,7 @@ import com.vuegram.app.shouldDropSavedState
 import com.vuegram.core.AppLanguage
 import com.vuegram.data.login.Login
 import com.vuegram.data.stream.TdStreamServer
+import com.vuegram.presentation.player.MpvHost
 import com.vuegram.presentation.player.Player
 import com.vuegram.presentation.settings.SettingsFragment
 import kotlinx.coroutines.launch
@@ -38,10 +39,10 @@ import kotlinx.coroutines.launch
  * video playing in the player keeps playing; the library only rearranges itself (its view is
  * re-inflated to pick the two-pane layout, the activity and its tabs stay put).
  */
-class PhoneMainActivity : FragmentActivity() {
+class PhoneMainActivity : FragmentActivity(), MpvHost, PhoneHost {
 
     /** Opens mpv and records where it stopped when it closes. */
-    val playerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+    override val playerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         Player.onResult(result)
     }
 
@@ -104,7 +105,7 @@ class PhoneMainActivity : FragmentActivity() {
     }
 
     /** Single, two panes, or stacked on the hinge, from the smallest width and the hinge's state. */
-    fun layoutMode(): PhoneLayoutMode {
+    override fun layoutMode(): PhoneLayoutMode {
         val smallestWidthDp = resources.configuration.smallestScreenWidthDp
         return phoneLayoutMode(smallestWidthDp, hingeState(foldingFeature))
     }

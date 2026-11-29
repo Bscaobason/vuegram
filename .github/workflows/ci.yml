@@ -32,17 +32,17 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
 
       - name: Tests, lint and debug build
-        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+        run: ./gradlew --no-daemon testTvDebugUnitTest testPhoneDebugUnitTest lint assembleDebug
 
       - name: Lint report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: lint-report
-          path: app/build/reports/lint-results-debug.html
+          path: app/build/reports/lint-results-*.html
           if-no-files-found: ignore
 
-      # Signed release build for VueGram TV, with the fixed release key from Actions secrets.
+      # Signed release builds for both apps (TV + phone), with the fixed release key from Actions secrets.
       - name: Decode release keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -72,9 +72,16 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleRelease
 
-      - name: Release APKs
+      - name: Release APKs (TV)
         uses: actions/upload-artifact@v4
         with:
           name: vuegram-tv-release-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: app/build/outputs/apk/tv/release/*.apk
+          retention-days: 7
+
+      - name: Release APKs (phone)
+        uses: actions/upload-artifact@v4
+        with:
+          name: vuegram-phone-release-apk
+          path: app/build/outputs/apk/phone/release/*.apk
           retention-days: 7

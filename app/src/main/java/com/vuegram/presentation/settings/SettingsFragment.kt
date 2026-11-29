@@ -1,6 +1,8 @@
 package com.vuegram.presentation.settings
 
 import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.LayoutInflater
@@ -10,16 +12,23 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.vuegram.BuildConfig
 import com.vuegram.R
 import com.vuegram.data.diagnostics.CrashLog
+import com.vuegram.data.diagnostics.LogShare
 import com.vuegram.data.login.Login
 import com.vuegram.data.settings.AppSettings
 import com.vuegram.data.update.Updates
 import com.vuegram.presentation.ui.StatusText
 import com.vuegram.presentation.ui.ToggleSwitch
 import com.vuegram.presentation.update.UpdateDialogs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Settings, opened from the library header. Up/down move between rows, OK changes or opens one, Back (or the Library
@@ -77,6 +86,9 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             row(rows, getString(R.string.settings_crash), getString(R.string.settings_crash_summary, whenText), "") {
                 showCrash(rows)
             }
+        }
+        row(rows, getString(R.string.settings_send_log), getString(R.string.settings_send_log_summary), "") {
+            sendLog()
         }
         row(rows, getString(R.string.settings_logout), getString(R.string.settings_logout_summary), "") { confirmLogout() }
         aboutRow = row(rows, getString(R.string.settings_about), getString(R.string.settings_about_summary, BuildConfig.VERSION_NAME), "") {
@@ -149,6 +161,46 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 build(rows)
             }
             .show()
+    }
+
+    /**
+     * Saves the app log (header, saved crash report, this process's logcat) and hands it to Android's share
+     * sheet, so the viewer can send it to the developer through Telegram, email or anything else. Nothing
+     * leaves the device until they pick a destination. On a TV there is usually nothing to share with, so
+     * the file is saved to Downloads/VueGram TV instead and the dialog says exactly where.
+     */
+    private fun sendLog() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val file = try {
+                withContext(Dispatchers.IO) { LogShare.saveToCache(requireContext()) }
+            } catch (e: Exception) {
+                if (isAdded) Toast.makeText(requireContext(), R.string.settings_send_log_failed, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            if (!isAdded) return@launch
+            shareLogFile(file)
+        }
+    }
+
+    private fun shareLogFile(file: File) {
+        val context = requireContext()
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, file.name)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        if (context.packageManager.queryIntentActivities(share, PackageManager.MATCH_DEFAULT_ONLY).isNotEmpty()) {
+            startActivity(Intent.createChooser(share, getString(R.string.settings_send_log)))
+            return
+        }
+        try {
+            val saved = LogShare.saveToDownloads(context, file)
+            dialog(getString(R.string.settings_send_log_saved_title), getString(R.string.settings_send_log_saved, saved))
+        } catch (e: Exception) {
+            Toast.makeText(context, R.string.settings_send_log_failed, Toast.LENGTH_LONG).show()
+        }
     }
 
     /** Logs this TV out of Telegram. TDLib deletes the session; VueGram then restarts at the login screen. */
