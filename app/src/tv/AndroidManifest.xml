@@ -12,7 +12,9 @@
         android:name="android.software.leanback"
         android:required="false" />
 
-    <application>
+    <!-- The banner also lives here, not in the shared manifest: a banner marks the app as a TV app,
+         so lint would flag the phone flavor for having no Leanback launcher. -->
+    <application android:banner="@drawable/vg_banner">
         <!-- Folding (or rotating) must not destroy this screen: the library, the open chat and anything typed in
              onboarding all live here, and a foldable changes size, smallest width and layout when it folds. The
              orientation lock lives in MainActivity instead (landscape on a TV only). -->
