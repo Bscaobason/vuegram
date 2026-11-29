@@ -1,6 +1,7 @@
 package com.vuegram.data.stream
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import com.vuegram.core.tdlib.client.TdLibClient
 import com.vuegram.data.settings.AppSettings
@@ -55,6 +56,8 @@ object TdStreamServer {
     internal const val MIN_FREE_BYTES = 500L * 1024 * 1024
     /** A player needs one or two connections at a time; anything beyond this is turned away. */
     private const val MAX_CONNECTIONS = 6
+    /** How long a stream request waits for TDLib to be connected before giving up and failing fast. */
+    private const val CONNECTION_WAIT_MS = 5_000L
     private const val HEADER_DEADLINE_MS = 5_000L
     /** Closes connections whose request hasn't arrived in time (see [serve]). */
     private val deadlines = Executors.newSingleThreadScheduledExecutor { task ->
@@ -267,6 +270,13 @@ object TdStreamServer {
             out.flush()
             return
         }
+        // Telegram unreachable: wait a moment for TDLib to reconnect, then fail fast (503) instead of stalling
+        // the player past its own timeout on every range it asks for.
+        if (!awaitConnection(CONNECTION_WAIT_MS)) {
+            out.write("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+            out.flush()
+            return
+        }
         val file = call(TdApi.GetFile(fileId), 30) as? TdApi.File
         val size = file?.let { if (it.size > 0) it.size else it.expectedSize } ?: 0L
         if (size <= 0L) {
@@ -326,6 +336,9 @@ object TdStreamServer {
      * video is released, so a player that has gone never makes TDLib download (and keep) parts of a deleted file.
      */
     private fun readPart(fileId: Int, offset: Long, count: Long): ByteArray = synchronized(readLock) {
+        // Mid-stream, Telegram dropped: wait briefly for it to come back, then fail fast instead of holding
+        // this connection (and the read lock) for the whole download timeout while the player has given up.
+        if (!awaitConnection(CONNECTION_WAIT_MS)) throw IOException("Telegram is not connected")
         repeat(3) {
             if (fileId != currentFileId) throw IOException("the video was released")
             val download = call(TdApi.DownloadFile(fileId, PRIORITY, offset, count, true), DOWNLOAD_TIMEOUT_S)
@@ -352,6 +365,28 @@ object TdStreamServer {
         }
         if (!latch.await(timeoutSeconds, TimeUnit.SECONDS)) throw IOException("TDLib did not answer in time")
         return result
+    }
+
+    /**
+     * Waits up to [timeoutMs] for TDLib to be connected (Ready, or Updating — downloads still work there);
+     * true when it is. A stream request that waits on Telegram forever stalls the player past its own
+     * timeout, so the wait is bounded and the caller fails fast instead.
+     */
+    private fun awaitConnection(timeoutMs: Long): Boolean {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        while (true) {
+            when (TdLibClient.connection) {
+                TdLibClient.Connection.Ready, TdLibClient.Connection.Updating -> return true
+                else -> Unit
+            }
+            if (SystemClock.uptimeMillis() >= deadline) return false
+            try {
+                Thread.sleep(250)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return false
+            }
+        }
     }
 
     private fun readLine(input: InputStream): String? {
