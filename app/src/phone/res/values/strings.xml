@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VueGram (phone) only: the same screens as the TV, but the app calls itself VueGram here, not
+     VueGram TV, and the device is a phone, not a TV. Only the strings that name the app or the
+     device are overridden; everything else comes from the main strings. -->
+<resources>
+    <string name="app_name" translatable="false">VueGram</string>
+    <string name="menu_hide">Hide from VueGram</string>
+    <string name="menu_unhide">Show in VueGram again</string>
+    <string name="update_title">VueGram %1$s is available (you have %2$s)</string>
+    <string name="update_no_notes">A new version of VueGram is ready.</string>
+    <string name="update_permission_title">Allow VueGram to install its updates</string>
+    <string name="update_permission_message">Android asks once. On the next screen, turn on \"Allow from this source\" for VueGram, press Back, then choose Update again.</string>
+    <string name="update_no_settings">This phone has no \"Install unknown apps\" screen for VueGram.</string>
+    <string name="update_downloading_title">Downloading VueGram %1$s</string>
+    <string name="update_downloading">Checking it against the release\'s checksum and VueGram\'s signing key…</string>
+    <string name="update_ready_title">VueGram %1$s is ready to install</string>
+    <string name="update_installing_title">Installing VueGram %1$s</string>
+    <string name="update_not_signed">The downloaded update isn\'t signed with VueGram\'s key, so it wasn\'t installed.</string>
+    <string name="whats_new_title">What\'s new in VueGram %1$s</string>
+    <string name="whats_new_fallback">VueGram was updated to %1$s.</string>
+    <plurals name="error_slow_down">
+        <item quantity="one">Telegram asked VueGram to slow down. Try again in %1$d second.</item>
+        <item quantity="other">Telegram asked VueGram to slow down. Try again in %1$d seconds.</item>
+    </plurals>
+    <string name="error_network">Can\'t reach Telegram. Check the phone\'s internet connection, then try again.</string>
+    <string name="settings_update_summary">You have VueGram %1$s. Looks for a newer version on GitHub.</string>
+    <string name="settings_update_checking">Checking GitHub for a newer VueGram…</string>
+    <string name="settings_update_latest">VueGram %1$s is the latest version.</string>
+    <string name="settings_crash_summary">VueGram closed unexpectedly %1$s. OK shows what happened (it stays on this phone).</string>
+    <string name="settings_logout_summary">Sign this phone out of Telegram.</string>
+    <string name="settings_logout_confirm">This phone will be signed out of Telegram, and your watch history, pinned and hidden chats are deleted from it. Your settings stay; to sign in again, use your phone number.</string>
+    <string name="settings_language_summary">VueGram follows the phone\'s language, or the one you pick here.</string>
+    <string name="settings_language_system">The phone\'s language</string>
+    <string name="settings_auto_update_summary">Download new versions in the background and ask once to install them. On a metered connection, VueGram only tells you about them.</string>
+    <string name="settings_fast_streaming_summary">A bigger player buffer, the video playing downloaded ahead into cache while it plays, and the next video warmed up. Uses more RAM and data.</string>
+    <string name="settings_about">About VueGram</string>
+    <string name="onboarding_welcome_title">Welcome to VueGram</string>
+</resources>
