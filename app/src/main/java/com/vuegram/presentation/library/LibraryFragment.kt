@@ -4,6 +4,8 @@ import android.app.AlertDialog
 import android.graphics.Rect
 import android.os.Bundle
 import android.text.BidiFormatter
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.FocusFinder
 import android.view.KeyEvent
 import android.view.ViewGroup
@@ -23,6 +25,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.vuegram.R
 import com.vuegram.app.BackHandler
+import com.vuegram.core.Texts
 import com.vuegram.presentation.player.MpvHost
 import com.vuegram.app.VoiceSearchHost
 import com.vuegram.data.history.WatchHistory
@@ -77,6 +80,10 @@ class LibraryFragment : Fragment(R.layout.fragment_library), VoiceSearchHost, Ba
     /** The viewer went up to the top bar or the folder tabs: rows that arrive late leave focus there. */
     private var inTopBar = false
     private var topBarFocus: View? = null
+    /** The top bar's search field, kept so typing can narrow the grid live; null when the view is gone. */
+    private var search: EditText? = null
+    /** The status line currently says a search matched nothing; cleared when the query is emptied. */
+    private var statusShowsNoResults = false
     private val onGlobalFocus = ViewTreeObserver.OnGlobalFocusChangeListener { previous, focused ->
         val root = view ?: return@OnGlobalFocusChangeListener
         if (focused == null || !holds(root, focused)) return@OnGlobalFocusChangeListener
@@ -178,7 +185,7 @@ class LibraryFragment : Fragment(R.layout.fragment_library), VoiceSearchHost, Ba
         list.itemAnimator = null
         list.adapter = libraryAdapter
 
-        val search = view.findViewById<EditText>(R.id.search)
+        val search = view.findViewById<EditText>(R.id.search).also { this.search = it }
         search.setOnEditorActionListener { _, actionId, event ->
             val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
             if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE || enter) {
@@ -191,6 +198,19 @@ class LibraryFragment : Fragment(R.layout.fragment_library), VoiceSearchHost, Ba
                 false
             }
         }
+        // Typing narrows the grid to matching chats on the spot (folded, so diacritics don't matter); Enter
+        // still opens "Search all channels". Local only — no Telegram request per keystroke.
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                if (s.isNullOrEmpty() && statusShowsNoResults) {
+                    view?.findViewById<TextView>(R.id.status)?.text = null
+                    statusShowsNoResults = false
+                }
+                rebuild()
+            }
+        })
 
         checkForUpdate(view.findViewById(R.id.update_pill))
         StatusText.followConnection(view.findViewById(R.id.connection))
@@ -326,6 +346,7 @@ class LibraryFragment : Fragment(R.layout.fragment_library), VoiceSearchHost, Ba
 
     override fun onDestroyView() {
         refreshDone = null
+        search = null
         view?.viewTreeObserver?.removeOnGlobalFocusChangeListener(onGlobalFocus)
         view?.viewTreeObserver?.removeOnGlobalLayoutListener(keepSomethingFocused)
         Folders.removeListener(onFolders)
@@ -371,43 +392,55 @@ class LibraryFragment : Fragment(R.layout.fragment_library), VoiceSearchHost, Ba
         }
     }
 
-    /** Rebuilds the grid from chats, Continue Watching and the hidden list, keeping focus on the same item. */
+    /** Rebuilds the grid from chats, Continue Watching and the hidden list, keeping focus on the same item.
+     * Whatever is typed in the search field narrows the list to matching chats (folded, so diacritics don't
+     * matter); the video shelves hide while searching, since they show other channels' videos. Empty shows
+     * everything, as before. */
     private fun rebuild() {
         val list = adapter ?: return
+        val query = search?.text?.toString().orEmpty().trim()
+        val folded = Texts.fold(query)
+        val matches: (GroupChat) -> Boolean = { folded.isEmpty() || Texts.fold(it.title).contains(folded) }
         val hidden = HiddenChats.ids()
         val rows = mutableListOf<LibraryRow>()
         // Each a single row that scrolls sideways, so the first screen stays calm however many videos there are.
-        if (continueRows.isNotEmpty()) {
-            rows += LibraryRow.Header(getString(R.string.section_continue))
-            rows += LibraryRow.Shelf("continue", continueRows)
-        }
-        if (recentRows.isNotEmpty()) {
-            rows += LibraryRow.Header(getString(R.string.section_recent))
-            rows += LibraryRow.Shelf("recent", recentRows)
+        // Shelves are discovery, not search results: they hide while a query is active.
+        if (folded.isEmpty()) {
+            if (continueRows.isNotEmpty()) {
+                rows += LibraryRow.Header(getString(R.string.section_continue))
+                rows += LibraryRow.Shelf("continue", continueRows)
+            }
+            if (recentRows.isNotEmpty()) {
+                rows += LibraryRow.Header(getString(R.string.section_recent))
+                rows += LibraryRow.Shelf("recent", recentRows)
+            }
         }
         // Pinned chats in the order they were pinned, all of them as photos near the top (one press opens each); they
         // leave the main list so nothing shows twice. Each one with videos also gets its own row below, like a streaming
         // app's rows: the channel's own card first, its latest videos, then "All videos" again at the end.
         val byId = chats.associateBy { it.id }
-        val pinned = PinnedChats.ids().filter { it !in hidden }.mapNotNull { byId[it] }
+        val pinned = PinnedChats.ids().filter { it !in hidden }.mapNotNull { byId[it] }.filter(matches)
         if (pinned.isNotEmpty()) {
             rows += LibraryRow.Header(getString(R.string.section_pinned))
             rows += pinned.map { LibraryRow.Chat(it, hidden = false, pinned = true) }
         }
-        for (chat in pinned) {
-            val videos = channelRows[chat.id] ?: continue
-            rows += LibraryRow.Header(chat.title, id = "channel:${chat.id}")
-            rows += LibraryRow.Shelf(
-                "channel:${chat.id}",
-                listOf(LibraryRow.SeeAll(chat, atStart = true)) + videos.map { LibraryRow.ChannelVideo(it, chat, videos) } + LibraryRow.SeeAll(chat)
-            )
+        if (folded.isEmpty()) {
+            for (chat in pinned) {
+                val videos = channelRows[chat.id] ?: continue
+                rows += LibraryRow.Header(chat.title, id = "channel:${chat.id}")
+                rows += LibraryRow.Shelf(
+                    "channel:${chat.id}",
+                    listOf(LibraryRow.SeeAll(chat, atStart = true)) + videos.map { LibraryRow.ChannelVideo(it, chat, videos) } + LibraryRow.SeeAll(chat)
+                )
+            }
         }
         val pinnedIds = pinned.mapTo(HashSet()) { it.id }
-        if (chats.isNotEmpty()) {
+        val rest = chats.filter { it.id !in hidden && it.id !in pinnedIds && matches(it) }
+        if (rest.isNotEmpty() || (folded.isEmpty() && chats.isNotEmpty())) {
             rows += LibraryRow.Header(getString(if (AppSettings.showPeople) R.string.section_all_chats else R.string.section_chats))
         }
-        rows += chats.filter { it.id !in hidden && it.id !in pinnedIds }.map { LibraryRow.Chat(it, hidden = false) }
-        val hiddenChats = chats.filter { it.id in hidden }
+        rows += rest.map { LibraryRow.Chat(it, hidden = false) }
+        val hiddenChats = chats.filter { it.id in hidden && matches(it) }
         if (hiddenChats.isNotEmpty()) {
             rows += LibraryRow.HiddenToggle(hiddenChats.size, showHidden)
             if (showHidden) rows += hiddenChats.map { LibraryRow.Chat(it, hidden = true) }
@@ -417,6 +450,14 @@ class LibraryFragment : Fragment(R.layout.fragment_library), VoiceSearchHost, Ba
         val firstShow = focusedKey == null || !viewerMoved
         val hadFocus = grid?.hasFocus() == true || (firstShow && !inTopBar)
         list.rows = rows
+        // Filtering only: a query with no matches says so, instead of an empty grid with no word.
+        // With no query the status is left as it is (loading, an error, or "no chats").
+        if (folded.isNotEmpty()) {
+            val noMatch = rows.none { it is LibraryRow.Chat }
+            view?.findViewById<TextView>(R.id.status)?.text =
+                if (noMatch) getString(R.string.search_no_results, query) else null
+            statusShowsNoResults = noMatch
+        }
         if (!hadFocus || isHidden || rows.isEmpty()) return
         // First time on screen: start at the very top, so the first section heading shows too.
         if (firstShow) grid?.scrollToPosition(0)

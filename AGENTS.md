@@ -39,7 +39,8 @@ Notes for coding agents working on VueGram TV. People should start with `README.
   the next chunk is warmed, as before. The warmed bytes are still cache, not storage — the delete above still applies.
   Keep the gate in the pure function and its unit test (`StreamCacheTest`); don't scatter free-space checks through
   the server.
-- **Stream failures retry once, then ask.** A stream error first restarts the player once on its own (`onStreamError`, 1.5 s later); only when that fails too does the "Video đã ngừng tải" dialog offer Try again — which restarts the player cleanly from the same spot, never the errored player. A container error, or an end, before the video has ever played is a load failure too, not a codec problem: it gets the same retry, never mpv. TdStreamServer waits up to 5 s for TDLib to be connected and then fails fast with a 503, so a dead Telegram connection never stalls the player past its own timeout or holds the read lock for the whole download timeout.
+- **Stream failures retry once, then ask.** A stream error first restarts the player once on its own (`onStreamError`, 1.5 s later); only when that fails too does the "Video đã ngừng tải" dialog offer Try again — which restarts the player cleanly from the same spot, never the errored player. A container error, or an end, before the video has ever played is a load failure too, not a codec problem: it gets the same retry, never mpv. TdStreamServer waits up to 5 s for TDLib to be connected and then fails fast with a 503, so a dead Telegram connection never stalls the player past its own timeout or holds the read lock for the whole download timeout. On a slow connection the first bytes are what the player waits on, so the first chunk is small (512 KB, `FIRST_CHUNK`) and the player's read timeout is 30 s (`STREAM_READ_TIMEOUT_MS`, not Media3's 8 s default) — a 2 MB first chunk on mobile data outlasts the default timeout and the player gives up before a single frame. The last stream failure is kept in `StreamDiagnostics.lastFailure` (player error code, TDLib state, file) and printed in Send log, so the next failure can be read instead of guessed.
+- **Search hides reposts.** "Search all channels" dedups by content (`LibraryRepository.dedupKey`: same folded title, length and size), not just by chat and message — the same video posted in two channels shows once, the newest copy; the phone screen also drops reposts across pages (`seenGlobal`). The grid adapter dedups by chat + message (`VideoCardAdapter.append`): message ids are per chat, so the same number in two chats is two videos.
 - **The keep-alive service must go foreground first.** `StreamKeepAliveService.goForeground()` runs first in `onCreate`, before any other work, and a failure building the notification falls back to a bare one rather than skipping `startForeground()`: Android 12 kills the app when a service started with `startForegroundService()` does not call it within seconds, and on a slow TV that window is easy to miss.
 - **One QR-code request at a time.** TDLib rejects a second authorization query while one is running ("Another authorization query has started"), so `Login.requestQrCode()` sends at most one request per wait-for-phone-number step and never while one is in flight (`qrRequestInFlight`, `qrRequested`). Re-entering that step — an error re-querying the authorization state — does not ask again; only an explicit tap retries. The link itself (and its refreshes) comes from TDLib as `AuthorizationStateWaitOtherDeviceConfirmation`; there is no timer.
 - **No bots or third-party servers** for playback, and no analytics or crash reporting services. The crash log stays
@@ -62,7 +63,7 @@ Notes for coding agents working on VueGram TV. People should start with `README.
 ## Two apps
 
 VueGram TV and VueGram (phone) are two installs from one codebase (Gradle product flavors, dimension `device`,
-`appVersion` 1.3.1): the TV keeps applicationId `com.basoncao.vuegramtv`, the phone is `com.basoncao.vuegram`,
+`appVersion` 1.3.2): the TV keeps applicationId `com.basoncao.vuegramtv`, the phone is `com.basoncao.vuegram`,
 so each updates in place and a problem in one never ships in the other. Both are signed with the same release
 key; each flavor's in-app updater only picks its own files from a release (`UPDATE_ASSET_PREFIX`: `vuegram-tv`
 for the TV, `vuegram` for the phone; `Updates.chooseApk` takes the prefix, and `scripts/release.sh` publishes
@@ -121,7 +122,11 @@ the phone screens, and never put touch-only behaviour in the TV screens — each
   the player (`PlayerActivity`, plus tap-to-toggle its overlay) and `SettingsFragment`. `OnboardingFragment` is
   NOT reused — the phone has its own login screen, below. The TV's
   focus machinery, hero backdrop and shelves stay in the TV screens; the phone pages with a scroll listener instead
-  of focus. The phone library skips the TV's folder tabs and per-channel rows: one list, pinned first.
+  of focus. The phone library skips the TV's folder tabs and per-channel rows: one list, pinned first. Typing in
+  its search field narrows that list on the spot (folded by `Texts.fold`, so diacritics don't matter); Enter still
+  opens "Search all channels". Android 15+ draws edge to edge, so `PhoneMainActivity` adds the system bars as
+  padding on its root (`ViewCompat` insets listener, system bars only — the keyboard still resizes the window);
+  without it the library's title sits under the status bar.
 - **Downloads tab.** `DownloadedFiles` lists the exported videos from MediaStore (`Download/VueGram TV`, newest
   first); below Android 10 it lists the app's own Downloads folder and shares files through the `FileProvider`. Tap
   plays the copy in VueGram's own player (`PlayerActivity.intentForLocal`, by its content URI), long press deletes

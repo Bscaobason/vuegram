@@ -73,6 +73,8 @@ class PhoneChatFragment : Fragment(R.layout.fragment_phone_chat), BackHandler {
     private var query = ""
     /** Bumped on every new search, so results of an older one that arrive late are ignored. */
     private var generation = 0
+    /** Content keys already shown by this search (global only): a repost on a later page stays hidden. */
+    private val seenGlobal = HashSet<String>()
     private var loading = false
     /** The progress dialog of a download this screen re-attached to, and its poller; both go with the view. */
     private var downloadDialog: AlertDialog? = null
@@ -257,6 +259,7 @@ class PhoneChatFragment : Fragment(R.layout.fragment_phone_chat), BackHandler {
         generation++
         cursor = VideoCursor(oldestFirst = oldestFirst)
         globalCursor = GlobalCursor()
+        seenGlobal.clear()
         feedCursor = FeedCursor()
         loading = false
         emptyPages = 0
@@ -321,7 +324,10 @@ class PhoneChatFragment : Fragment(R.layout.fragment_phone_chat), BackHandler {
         }
         when {
             global -> LibraryRepository.searchAll(query, globalCursor) { items, next, error ->
-                onPage(error, { globalCursor = next }) { videos?.append(items) }
+                onPage(error, { globalCursor = next }) {
+                    // [searchAll] dedups within a page; a repost on a later page is caught here.
+                    videos?.append(items.filter { seenGlobal.add(LibraryRepository.dedupKey(it)) })
+                }
             }
             feedMode -> LibraryRepository.loadFeed(chatId, feedCursor, query, withSenders = kind == ChatKind.Group) { items, next, error ->
                 onPage(error, { feedCursor = next }) { feed?.append(items) }

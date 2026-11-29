@@ -25,6 +25,8 @@ object Images {
     private val colors = ConcurrentHashMap<Int, Int>()
     private val colorWorker = Executors.newSingleThreadExecutor()
     private const val PREVIEWS = 200
+    /** One retry for a thumbnail whose download failed, a few seconds later. */
+    private const val THUMB_RETRY_MS = 3_000L
     /** The sharp image fades in over the blurred preview; cross-fading keeps the preview under it until it has. */
     private val FADE = DrawableCrossFadeFactory.Builder(Motion.NORMAL.toInt()).setCrossFadeEnabled(true).build()
 
@@ -41,7 +43,18 @@ object Images {
         view.setImageBitmap(miniBytes?.let { previewOf(fileId, it) })
         if (fileId == null) return
         LibraryRepository.downloadPath(fileId) { path ->
-            if (path == null) return@downloadPath
+            if (path == null) {
+                // A thumbnail whose download failed on a flaky connection (mobile data): one more try
+                // a few seconds later, instead of leaving the card blank for good.
+                main.postDelayed({
+                    if (view.tag == fileId && view.getTag(R.id.image_shown) != fileId) {
+                        LibraryRepository.downloadPath(fileId) { retryPath ->
+                            if (retryPath != null) main.post { show(view, fileId, retryPath) }
+                        }
+                    }
+                }, THUMB_RETRY_MS)
+                return@downloadPath
+            }
             main.post { show(view, fileId, path) }
             if (onColor != null) colorOf(fileId, path) { color -> main.post { onColor(color) } }
         }

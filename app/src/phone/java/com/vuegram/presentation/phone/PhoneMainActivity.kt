@@ -9,6 +9,8 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentManager
@@ -66,6 +68,15 @@ class PhoneMainActivity : FragmentActivity(), MpvHost, PhoneHost {
         startedClean = savedInstanceState != null && shouldDropSavedState(Login.state.value)
         super.onCreate(if (startedClean) null else savedInstanceState)
         setContentView(R.layout.activity_phone_main)
+        // Android 15+ draws edge to edge, so the status bar and the gesture bar would sit on top of
+        // the screens: the system bars become padding on the root, for the tabs and every screen in
+        // the container alike. Only the system bars — the keyboard is not one here, the window already
+        // resizes for it (adjustResize), and padding for it would lift the tabs above the keyboard.
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.phone_root)) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(view.paddingStart, bars.top, view.paddingEnd, bars.bottom)
+            insets
+        }
         setupTabs()
         setupBackHandler()
         lifecycleScope.launch {

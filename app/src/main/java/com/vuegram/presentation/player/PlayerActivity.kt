@@ -33,10 +33,13 @@ import androidx.media3.common.Player as Media3Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
@@ -44,10 +47,12 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.vuegram.R
 import com.vuegram.core.AppLanguage
+import com.vuegram.core.tdlib.client.TdLibClient
 import com.vuegram.data.library.ChannelSubtitles
 import com.vuegram.data.library.SubtitleFile
 import com.vuegram.data.history.WatchHistory
 import com.vuegram.data.settings.AppSettings
+import com.vuegram.data.stream.StreamDiagnostics
 import com.vuegram.data.stream.TdStreamServer
 import com.vuegram.domain.model.MediaItem as Video
 import com.vuegram.presentation.ui.Images
@@ -439,7 +444,24 @@ class PlayerActivity : FragmentActivity() {
                 MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling).sortedByDescending { it.softwareOnly }
             }
         }
-        player = ExoPlayer.Builder(this, renderers).setLoadControl(smallBuffer()).build()
+        player = ExoPlayer.Builder(this, renderers)
+            // The stream comes from this device (TdStreamServer on 127.0.0.1), and its first bytes wait
+            // on Telegram's download: on a slow connection that takes longer than Media3's 8 s read
+            // timeout, so the player gives up before playing anything. A longer read timeout waits it
+            // out instead. DefaultDataSource keeps the other schemes working (a downloaded copy's
+            // content:// URI, subtitle files); only http goes through the tuned factory.
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(
+                    DefaultDataSource.Factory(
+                        this,
+                        DefaultHttpDataSource.Factory()
+                            .setConnectTimeoutMs(STREAM_CONNECT_TIMEOUT_MS)
+                            .setReadTimeoutMs(STREAM_READ_TIMEOUT_MS)
+                    )
+                )
+            )
+            .setLoadControl(smallBuffer())
+            .build()
         playerView.player = player
         player.addListener(object : Media3Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
@@ -461,6 +483,14 @@ class PlayerActivity : FragmentActivity() {
 
             override fun onPlayerError(error: PlaybackException) {
                 Log.w(TAG, "ExoPlayer cannot play this video: ${error.errorCodeName}", error)
+                if (isStreamError(error) || (!hasPlayed && error.errorCode in PARSING_ERRORS)) {
+                    // For Settings › Send log: the next failure can be read from the log instead of guessed.
+                    StreamDiagnostics.record(
+                        "player ${error.errorCodeName} (${error.errorCode}) at ${player.currentPosition}ms; " +
+                            "TDLib=${TdLibClient.connection}; fastStreaming=${AppSettings.fastStreaming}; " +
+                            "file=$playingFileId; hasPlayed=$hasPlayed; autoRetried=$streamAutoRetried"
+                    )
+                }
                 when {
                     dropBrokenSubtitles(error) -> Unit
                     // The stream itself failed (network, or Telegram slowing down): mpv would fail the same way.
@@ -1191,6 +1221,9 @@ class PlayerActivity : FragmentActivity() {
         private const val STOP_FINISH_DELAY_MS = 3_000L
         /** How long the one silent stream retry waits, so a transient drop has a moment to clear. */
         private const val STREAM_RETRY_DELAY_MS = 1_500L
+        /** The stream server is on this device, so a stalled read means Telegram is still downloading, not a dead server. */
+        private const val STREAM_CONNECT_TIMEOUT_MS = 8_000
+        private const val STREAM_READ_TIMEOUT_MS = 30_000
         /** Previous after this much of a video goes back to its start instead of to the video before it. */
         private const val RESTART_MS = 5_000L
         /** Media3's "could not parse" errors (container or subtitle, malformed or unsupported). */

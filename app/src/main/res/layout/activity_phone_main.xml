@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- VueGram on a phone: the tab's screen above, the tabs below. -->
+<!-- VueGram on a phone: the tab's screen above, the tabs below. The root's id is for the
+     insets listener in PhoneMainActivity: Android 15+ draws edge to edge, so the status and
+     navigation bars are added as padding here, or the library's title would sit under the clock. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/phone_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/tv_background"
