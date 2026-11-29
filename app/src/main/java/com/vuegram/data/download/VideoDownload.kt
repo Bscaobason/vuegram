@@ -197,7 +197,7 @@ object VideoDownload {
             resolver.delete(uri, null, null)
             throw e
         }
-        return displayName to "Downloads/VueGram/$displayName"
+        return displayName to "Downloads/VueGram TV/$displayName"
     }
 
     private fun exportViaExternalFiles(context: Context, source: File, displayName: String): Pair<String, String> {

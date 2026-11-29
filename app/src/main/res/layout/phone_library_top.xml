@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The phone library's top: its title, the connection, the update pill and refresh; the search
+     field; Continue watching as a sideways row. Shared by the one-column and two-pane layouts. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingTop="12dp"
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:id="@+id/phone_title"
+            style="@style/TvText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textSize="@dimen/text_title" />
+
+        <TextView
+            android:id="@+id/connection"
+            style="@style/TvText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:textColor="@color/tv_text_dim"
+            android:textSize="@dimen/text_caption" />
+
+        <Button
+            android:id="@+id/update_pill"
+            style="@style/TvButton"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/refresh"
+            style="@style/TvButton"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:text="@string/refresh" />
+
+    </LinearLayout>
+
+    <EditText
+        android:id="@+id/search"
+        style="@style/TvField"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:hint="@string/search_all_hint"
+        android:imeOptions="actionSearch"
+        android:inputType="text"
+        android:maxLines="1" />
+
+    <LinearLayout
+        android:id="@+id/continue_section"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            style="@style/TvText.Eyebrow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="16dp"
+            android:paddingBottom="4dp"
+            android:text="@string/section_continue" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/continue_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipToPadding="false"
+            android:minHeight="120dp" />
+
+    </LinearLayout>
+
+</merge>

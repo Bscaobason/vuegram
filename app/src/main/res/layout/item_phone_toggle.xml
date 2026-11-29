@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The row that shows or hides the hidden chats in the phone library. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/toggle_text"
+    style="@style/TvButton"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:gravity="center" />
