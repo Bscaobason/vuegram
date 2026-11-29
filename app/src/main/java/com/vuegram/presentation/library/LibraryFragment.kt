@@ -516,15 +516,15 @@ class LibraryFragment : Fragment(R.layout.fragment_library), VoiceSearchHost, Ba
         when (row) {
             is LibraryRow.Chat -> openChat(row.chat)
             is LibraryRow.Continue -> (activity as? MpvHost)?.let {
-                Player.play(it, it.playerLauncher, row.media, row.entry.chatTitle)
+                Player.play(requireContext(), it.playerLauncher, row.media, row.entry.chatTitle)
             }
             is LibraryRow.Recent -> (activity as? MpvHost)?.let {
-                Player.play(it, it.playerLauncher, row.media, row.chatTitle)
+                Player.play(requireContext(), it.playerLauncher, row.media, row.chatTitle)
             }
             // The rest of the channel's row plays next, oldest first after this one.
             is LibraryRow.ChannelVideo -> (activity as? MpvHost)?.let {
                 Player.play(
-                    it, it.playerLauncher, row.media, row.chat.title,
+                    requireContext(), it.playerLauncher, row.media, row.chat.title,
                     upNext = Player.upNext(row.media, row.row), previous = Player.previous(row.media, row.row)
                 )
             }

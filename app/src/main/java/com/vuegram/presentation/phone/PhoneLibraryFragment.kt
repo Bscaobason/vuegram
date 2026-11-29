@@ -307,7 +307,7 @@ class PhoneLibraryFragment : Fragment(R.layout.fragment_phone_library), BackHand
     private fun playContinue(item: MediaItem) {
         val entry = continueEntries.firstOrNull { it.chatId == item.chatId && it.messageId == item.messageId }
         (activity as? MpvHost)?.let {
-            Player.play(it, it.playerLauncher, item, entry?.chatTitle.orEmpty())
+            Player.play(requireContext(), it.playerLauncher, item, entry?.chatTitle.orEmpty())
         }
     }
 

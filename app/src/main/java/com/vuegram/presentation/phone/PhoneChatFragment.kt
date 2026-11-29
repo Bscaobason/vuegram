@@ -376,7 +376,7 @@ class PhoneChatFragment : Fragment(R.layout.fragment_phone_chat), BackHandler {
 
     private fun play(item: MediaItem) {
         (activity as? MpvHost)?.let {
-            Player.play(it, it.playerLauncher, item, titleOf(item), upNext = upNext(item), previous = previous(item))
+            Player.play(requireContext(), it.playerLauncher, item, titleOf(item), upNext = upNext(item), previous = previous(item))
         }
     }
 
@@ -432,10 +432,10 @@ class PhoneChatFragment : Fragment(R.layout.fragment_phone_chat), BackHandler {
         val watched = WatchHistory.get(item.chatId, item.messageId)?.watched == true
         val actions = mutableListOf(
             getString(R.string.menu_play_mpv) to {
-                Player.play(main, main.playerLauncher, item, titleOf(item), useMpv = true)
+                Player.play(requireContext(), main.playerLauncher, item, titleOf(item), useMpv = true)
             },
             getString(R.string.menu_from_start) to {
-                Player.play(main, main.playerLauncher, item, titleOf(item), fromStart = true, upNext = upNext(item), previous = previous(item))
+                Player.play(requireContext(), main.playerLauncher, item, titleOf(item), fromStart = true, upNext = upNext(item), previous = previous(item))
             },
             getString(R.string.menu_download) to { downloadVideo(item) },
         )
@@ -447,7 +447,7 @@ class PhoneChatFragment : Fragment(R.layout.fragment_phone_chat), BackHandler {
                 item.chatId, item.messageId, item.title, titleOf(item), item.durationSeconds * 1000L, !watched
             )
         }
-        AlertDialog.Builder(main, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        AlertDialog.Builder(requireContext(), android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(item.title)
             .setItems((actions.map { it.first } + getString(R.string.menu_cancel)).toTypedArray()) { _, which ->
                 actions.getOrNull(which)?.second?.invoke()
