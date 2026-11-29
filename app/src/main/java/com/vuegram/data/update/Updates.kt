@@ -152,7 +152,7 @@ object Updates {
         val version = json.getString("tag_name").trimStart('v', 'V')
         val assets = (0 until json.getJSONArray("assets").length()).map { json.getJSONArray("assets").getJSONObject(it) }
         val byName = assets.associateBy { it.getString("name") }
-        val apkName = chooseApk(byName.keys.toList(), Build.SUPPORTED_ABIS.toList())
+        val apkName = chooseApk(byName.keys.toList(), Build.SUPPORTED_ABIS.toList(), BuildConfig.UPDATE_ASSET_PREFIX)
             ?: throw IOException("release $version has no APK with a checksum")
         val apk = byName.getValue(apkName)
         val sha = byName[apkName + ".sha256"]
@@ -236,14 +236,17 @@ object Updates {
     }
 
     /**
-     * Which APK of a release this TV should download: the one for its processor (vuegram-arm64-v8a.apk,
-     * vuegram-armeabi-v7a.apk), tried in [abis] order (the TV's preferred ABI first), else the universal one. Only an
-     * APK published with its checksum (x.apk with x.apk.sha256) counts, so extra files can't be mixed up.
+     * Which APK of a release this app should download: the one for its processor (vuegram-tv-arm64-v8a.apk,
+     * vuegram-tv-armeabi-v7a.apk — or vuegram-... for the phone), tried in [abis] order (the device's preferred
+     * ABI first), else the universal one for this app (vuegram-tv.apk / vuegram.apk). [prefix] is the file name
+     * the release uses for this app, so the two apps in one release never pick each other's APK. Only an APK
+     * published with its checksum (x.apk with x.apk.sha256) counts, so extra files can't be mixed up.
      */
-    fun chooseApk(names: List<String>, abis: List<String>): String? {
-        val apks = names.filter { it.endsWith(".apk") && (it + ".sha256") in names }
+    fun chooseApk(names: List<String>, abis: List<String>, prefix: String): String? {
+        val ours = names.filter { it == "$prefix.apk" || SPLIT_ABIS.any { abi -> it == "$prefix-$abi.apk" } }
+        val apks = ours.filter { (it + ".sha256") in names }
         for (abi in abis) apks.firstOrNull { it.endsWith("-$abi.apk") }?.let { return it }
-        return apks.firstOrNull { name -> SPLIT_ABIS.none { name.endsWith("-$it.apk") } }
+        return apks.firstOrNull { it == "$prefix.apk" }
     }
 
     private val SPLIT_ABIS = listOf("armeabi-v7a", "arm64-v8a")

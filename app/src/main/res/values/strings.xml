@@ -81,6 +81,7 @@
     <string name="downloads_delete_confirm">Delete %1$s from Downloads?</string>
     <string name="downloads_delete">Delete</string>
     <string name="downloads_deleted">Deleted</string>
+    <string name="menu_delete_download">Delete downloaded copy</string>
     <string name="player_seek_label">%1$s  ·  %2$s</string>
     <string name="player_cannot_play">This video\'s format cannot be played here, and mpv is not installed.</string>
     <string name="player_local_cannot_play">This downloaded file cannot be played.</string>
@@ -141,6 +142,11 @@
     <string name="settings_crash">Last crash report</string>
     <string name="settings_crash_summary">VueGram TV closed unexpectedly %1$s. OK shows what happened (it stays on this TV).</string>
     <string name="settings_crash_delete">Delete report</string>
+    <string name="settings_send_log">Send log</string>
+    <string name="settings_send_log_summary">Save the app log and share it with the developer (Telegram, email…).</string>
+    <string name="settings_send_log_saved_title">Log saved</string>
+    <string name="settings_send_log_saved">Saved to %1$s. Send that file to the developer.</string>
+    <string name="settings_send_log_failed">Could not save the log.</string>
     <string name="settings_logout">Log out</string>
     <string name="settings_logout_summary">Sign this TV out of Telegram.</string>
     <string name="settings_logout_confirm">This TV will be signed out of Telegram, and your watch history, pinned and hidden chats are deleted from it. Your settings stay; to sign in again, scan a new QR code.</string>

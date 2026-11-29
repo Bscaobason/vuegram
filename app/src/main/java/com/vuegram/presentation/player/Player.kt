@@ -29,7 +29,7 @@ object Player {
 
     /**
      * [fromStart] ignores the saved position; [useMpv] opens mpv instead of the built-in player.
-     * [launcher] receives mpv's result (MainActivity.playerLauncher).
+     * [launcher] receives mpv's result (MpvHost.playerLauncher).
      */
     fun play(
         context: Context,

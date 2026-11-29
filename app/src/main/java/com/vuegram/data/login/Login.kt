@@ -63,6 +63,19 @@ object Login {
         if (update is TdApi.UpdateAuthorizationState) onAuthState(update.authorizationState)
     }
 
+    /**
+     * A QR-code request is on its way; TDLib rejects a second one while it runs ("Another authorization query has
+     * started"). Guarded in [requestQrCode], never sent twice for the same wait.
+     */
+    @Volatile private var qrRequestInFlight = false
+    /**
+     * A QR-code request has already been sent for the current wait-for-phone-number step. Re-entering that step
+     * (an error re-querying the authorization state) must not send another one: each re-send failed the same way
+     * while the first was still running, and the error re-query sent the next — a loop that flickered the login
+     * screen and never showed a code. Cleared when TDLib leaves the phone-number step, or on an explicit retry.
+     */
+    @Volatile private var qrRequested = false
+
     fun init(context: Context) {
         if (::app.isInitialized) return
         app = context.applicationContext
@@ -82,7 +95,25 @@ object Login {
     fun requestQr() {
         preferPhone(false)
         _state.value = State.ScanQr(null)
-        send(TdApi.RequestQrCodeAuthentication(longArrayOf()))
+        // An explicit tap retries even after a failed request — unless one is still on its way.
+        if (!qrRequestInFlight) qrRequested = false
+        requestQrCode()
+    }
+
+    /**
+     * The one place a QR code is asked for: at most one request per wait-for-phone-number step, and never while
+     * one is still running. TDLib sends the link (and its refreshes) by itself as AuthorizationState
+     * WaitOtherDeviceConfirmation, so nothing here needs a timer.
+     */
+    private fun requestQrCode() {
+        if (qrRequestInFlight || qrRequested) return
+        qrRequestInFlight = true
+        qrRequested = true
+        _error.value = null
+        TdLibClient.client.send(TdApi.RequestQrCodeAuthentication(longArrayOf())) { result ->
+            qrRequestInFlight = false
+            if (result is TdApi.Error) onError(result)
+        }
     }
 
     /**
@@ -141,6 +172,11 @@ object Login {
 
     private fun onAuthState(state: TdApi.AuthorizationState?, keepError: String? = null) {
         if (keepError != null) _error.value = keepError
+        // Leaving the phone-number step (a link arrived, a code was sent, signed in): a new wait starts fresh.
+        if (state !is TdApi.AuthorizationStateWaitPhoneNumber) {
+            qrRequestInFlight = false
+            qrRequested = false
+        }
         _state.value = when (state) {
             is TdApi.AuthorizationStateWaitTdlibParameters -> {
                 val keys = ApiKeys.get(app) ?: return run { _state.value = State.NeedKeys }
@@ -152,9 +188,8 @@ object Login {
                     State.EnterPhone
                 } else {
                     // The QR code first: no SMS, no login email, nothing to type with a remote.
-                    TdLibClient.client.send(TdApi.RequestQrCodeAuthentication(longArrayOf())) { result ->
-                        if (result is TdApi.Error) onError(result)
-                    }
+                    // Guarded: re-entering this step (an error re-querying the state) does not ask again.
+                    requestQrCode()
                     State.ScanQr(null)
                 }
             }
