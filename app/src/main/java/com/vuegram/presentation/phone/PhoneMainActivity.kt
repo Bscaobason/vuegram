@@ -142,8 +142,9 @@ class PhoneMainActivity : FragmentActivity() {
         updateTabButtons()
     }
 
-    /** Shows [next] as the tab. The back stack is cleared first, so a chat open behind a tab never lingers. */
-    fun showTab(next: Tab) {
+    /** Shows [next] as the tab. The back stack is cleared first, so a chat open behind a tab never lingers.
+     * Private: tabs are this activity's own business — nothing outside it switches them (nor sees [Tab]). */
+    private fun showTab(next: Tab) {
         tab = next
         updateTabButtons()
         if (Login.state.value != Login.State.Ready) return
