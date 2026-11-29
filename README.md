@@ -44,12 +44,17 @@ VueGram keeps itself up to date from then on. Step by step: [Getting started](ht
   playing ahead into cache while it plays (up to 16 MB ahead, never below 500 MB free space), and warms up the next
   video while the current one plays. Hold OK on a video and choose **Download for offline viewing** to save a copy
   to Downloads/VueGram TV.
-- **On a phone (1.2.0):** the same app and signature, with a touch interface and bottom tabs (Library, Downloads,
-  Settings). Folded it is one column; unfolded — a foldable like the Honor Magic V3 — it is two panes, the chat list
-  and the open chat side by side; half-opened it stacks them on the hinge (Flex Mode). Signing in is its own phone
-  screen: type the API keys, then the phone number and login code (the QR code is a small secondary option). The
-  Downloads tab lists the
+- **Two apps (1.3.0):** **VueGram TV** for the television (the same package and signature as before, so it
+  updates in place) and **VueGram** for the phone (a separate install, same code, its own launcher and name).
+  The phone has a touch interface and bottom tabs (Library, Downloads, Settings). Folded it is one column;
+  unfolded — a foldable like the Honor Magic V3 — it is two panes, the chat list and the open chat side by side;
+  half-opened it stacks them on the hinge (Flex Mode). Signing in is its own phone screen: type the API keys,
+  then the phone number and login code (the QR code is a small secondary option). The Downloads tab lists the
   videos saved to Downloads/VueGram TV: tap to play, long press to delete. The TV keeps its remote-driven screens.
+  On either one, a video already downloaded offers **Delete downloaded copy** in its long-press menu.
+- **Send log:** Settings › Send log saves the app log (version, device, the last crash report, the app's own
+  logcat) and shares it through Android's share sheet, so a crash can be read without a computer. Nothing is
+  sent anywhere unless you share it; on a TV the file is saved to Downloads/VueGram TV instead.
 - **English and Vietnamese.**
 - **Private by design:** no accounts, servers, ads or analytics. Your Telegram data goes between your TV and
   Telegram, and nowhere else. The one other request is the update check, to GitHub.
@@ -72,7 +77,7 @@ afterwards. Updates are installed only when their checksum matches and they're s
 ## For developers
 
 JDK 17 and the Android SDK (platform 36), then `./gradlew assembleDebug`. Before sending a change,
-`./gradlew testDebugUnitTest lintDebug assembleDebug` must pass.
+`./gradlew testTvDebugUnitTest testPhoneDebugUnitTest lint assembleDebug` must pass.
 
 - [Building from source](https://docs.vuegram.com/developers/building) · [Releasing](https://docs.vuegram.com/developers/releasing) ·
   [TDLib, built from source](https://docs.vuegram.com/developers/tdlib)

@@ -6,10 +6,10 @@ Notes for coding agents working on VueGram TV. People should start with `README.
 
 | Path | What it is |
 |---|---|
-| `app/src/main/java/com/vuegram/` | The app (Kotlin). Namespace `com.vuegram`, applicationId `com.basoncao.vuegramtv`. |
+| `app/src/main/java/com/vuegram/` | The app (Kotlin). Namespace `com.vuegram`. Two flavors (Gradle product flavors, dimension `device`): `tv` is VueGram TV, applicationId `com.basoncao.vuegramtv`; `phone` is VueGram, applicationId `com.basoncao.vuegram`. Shared code stays in the main source set; each flavor adds only its launcher activity and manifest (`app/src/tv`, `app/src/phone`). |
 | `.../data/library/` | `LibraryRepository` (chats, videos, messages, search over TDLib), `MessageMapper`, `MessageFeed` (message cards), pinned and hidden chats. |
 | `.../data/settings/` | `AppSettings`: Show people and Show messages (both off by default). |
-| `.../data/diagnostics/` | `CrashLog`: the last crash, kept on the TV for Settings; never sent anywhere. |
+| `.../data/diagnostics/` | `CrashLog`: the last crash, kept on the TV for Settings; never sent anywhere. `LogShare`: the log file Settings › Send log shares (header, crash report, own logcat) — only when the viewer shares it. |
 | `.../core/` | `TdLibClient` (the one TDLib client, its updates and connection state), `Errors` (TDLib errors in plain words), `Texts`, `AppLanguage`. |
 | `.../data/login/` | `Login` (TDLib's sign-in as one state: keys, QR, phone, code, password), `ApiKeys`, `KeyDrop` (the short-lived phone page for the API keys). |
 | `.../presentation/onboarding/` | `OnboardingFragment`: welcome, API keys, sign-in. |
@@ -40,6 +40,8 @@ Notes for coding agents working on VueGram TV. People should start with `README.
   Keep the gate in the pure function and its unit test (`StreamCacheTest`); don't scatter free-space checks through
   the server.
 - **Stream failures retry once, then ask.** A stream error first restarts the player once on its own (`onStreamError`, 1.5 s later); only when that fails too does the "Video đã ngừng tải" dialog offer Try again — which restarts the player cleanly from the same spot, never the errored player. A container error, or an end, before the video has ever played is a load failure too, not a codec problem: it gets the same retry, never mpv. TdStreamServer waits up to 5 s for TDLib to be connected and then fails fast with a 503, so a dead Telegram connection never stalls the player past its own timeout or holds the read lock for the whole download timeout.
+- **The keep-alive service must go foreground first.** `StreamKeepAliveService.goForeground()` runs first in `onCreate`, before any other work, and a failure building the notification falls back to a bare one rather than skipping `startForeground()`: Android 12 kills the app when a service started with `startForegroundService()` does not call it within seconds, and on a slow TV that window is easy to miss.
+- **One QR-code request at a time.** TDLib rejects a second authorization query while one is running ("Another authorization query has started"), so `Login.requestQrCode()` sends at most one request per wait-for-phone-number step and never while one is in flight (`qrRequestInFlight`, `qrRequested`). Re-entering that step — an error re-querying the authorization state — does not ask again; only an explicit tap retries. The link itself (and its refreshes) comes from TDLib as `AuthorizationStateWaitOtherDeviceConfirmation`; there is no timer.
 - **No bots or third-party servers** for playback, and no analytics or crash reporting services. The crash log stays
   on the TV. Nothing is backed up by Android (`allowBackup="false"`, `res/xml/data_extraction_rules.xml`): the TDLib
   session and API keys must never leave the TV.
@@ -57,10 +59,45 @@ Notes for coding agents working on VueGram TV. People should start with `README.
   signing certificate equals the installed app's. Don't loosen either check, and never commit the release key,
   `signing.properties` or anything from `dist/`. Releases are made with `scripts/release.sh` (see the README).
 
+## Two apps
+
+VueGram TV and VueGram (phone) are two installs from one codebase (Gradle product flavors, dimension `device`,
+`appVersion` 1.3.0): the TV keeps applicationId `com.basoncao.vuegramtv`, the phone is `com.basoncao.vuegram`,
+so each updates in place and a problem in one never ships in the other. Both are signed with the same release
+key; each flavor's in-app updater only picks its own files from a release (`UPDATE_ASSET_PREFIX`: `vuegram-tv`
+for the TV, `vuegram` for the phone; `Updates.chooseApk` takes the prefix, and `scripts/release.sh` publishes
+six APKs, three per app). The app name each flavor calls itself is `APP_LABEL` (CrashLog and the log report
+use it); the launcher label and the strings that name the app or the device come from the phone flavor's
+resource overlays (`app/src/phone/res/values`, `values-vi`) — the TV uses the main strings.
+
+- **Entry points.** `MainActivity` lives in `app/src/tv`, `PhoneMainActivity` in `app/src/phone`, and each
+  flavor manifest declares only its own. The screens play through `MpvHost` (the activity's `playerLauncher`)
+  instead of naming either activity, so the shared fragments compile in both flavors. `BackHandler`,
+  `VoiceSearchHost` and `shouldDropSavedState` live in the main source set (`com.vuegram.app`); `AppRestart`
+  restarts by the flavor's launcher class name (`BuildConfig.FLAVOR`), since the other activity is not
+  compiled into this APK.
+- **Shared.** Settings, Login, the TDLib engine, the player, VideoDownload and the log button stay shared.
+  The exported downloads still go to one folder, Downloads/VueGram TV, in both apps. The phone flavor's
+  strings are the only per-flavor resources besides its manifest and launcher.
+- **Checking a change.** Flavors change the task names: `./gradlew testTvDebugUnitTest testPhoneDebugUnitTest
+  lint assembleDebug` (plain `testDebugUnitTest`/`lintDebug` no longer exist; `assembleDebug` still builds
+  both). CI needs the same change (see the workflow file) and its release artifact path becomes
+  `app/build/outputs/apk/*/release/*.apk`, one artifact per flavor. `scripts/release.sh` builds both flavors
+  and checks each APK against the release certificate.
+
+## Send log
+
+Settings › Send log (`LogShare`) saves the app log — header (app label, version, Android version, device model,
+time), the saved crash report if any, and this process's own logcat (`logcat -d -v threadtime`, filtered to
+this process's pid, last 64 KB) — and hands it to Android's share sheet, so a crash can be read without a
+computer. Nothing is sent anywhere unless the viewer picks a destination. On a TV there is usually nothing to
+share with, so the file is saved to Downloads/VueGram TV instead and the dialog says exactly where. The file
+is shared through the FileProvider (`cache-path` `logs/` in `res/xml/file_paths.xml`).
+
 ## Phone UI
 
-One app, two interfaces, same package and signature: the TV keeps `MainActivity` (Leanback launcher only) and its
-remote-driven screens; a phone opens `PhoneMainActivity` (the plain launcher). Never put TV focus or D-pad handling in
+Two apps from one codebase (see above): the TV keeps `MainActivity` (Leanback launcher only) and its
+remote-driven screens; the phone app opens `PhoneMainActivity` (the plain launcher). Never put TV focus or D-pad handling in
 the phone screens, and never put touch-only behaviour in the TV screens — each activity owns its own.
 
 - **Routing.** `PhoneMainActivity` mirrors `MainActivity`'s Login flow (onboarding until Ready, then the library) and
@@ -88,7 +125,8 @@ the phone screens, and never put touch-only behaviour in the TV screens — each
 - **Downloads tab.** `DownloadedFiles` lists the exported videos from MediaStore (`Download/VueGram TV`, newest
   first); below Android 10 it lists the app's own Downloads folder and shares files through the `FileProvider`. Tap
   plays the copy in VueGram's own player (`PlayerActivity.intentForLocal`, by its content URI), long press deletes
-  the exported file. A download still running is not listed
+  the exported file. A video already downloaded also offers **Delete downloaded copy** in its own long-press menu
+  (TV and phone alike — the TV has no Downloads tab, so this is its only way to delete one). A download still running is not listed
   yet — its title and progress show in the note above the list (from `VideoDownload.current`, polled twice a second),
   and it appears when it finishes. A chat recreated mid-download re-attaches its progress dialog the same way the TV
   chat does (`reattachDownload`).
@@ -105,7 +143,7 @@ the phone screens, and never put touch-only behaviour in the TV screens — each
 
 ## Checking a change
 
-`./gradlew testDebugUnitTest lintDebug assembleDebug` must pass, as CI runs it (`.github/workflows/ci.yml`). Lint
+`./gradlew testTvDebugUnitTest testPhoneDebugUnitTest lint assembleDebug` must pass, as CI runs it (`.github/workflows/ci.yml`). Lint
 stays at zero errors; `app/lint.xml` lists the few checks turned off, each with its reason. Unit tests are in
 `app/src/test` (TdApi objects can be built in tests, but their `toString()` is native, so never print them). UI changes are checked on a real TV with screenshots (D-pad from every edge,
 Back from each screen). Hebrew and English titles both occur: keep text `viewStart`-aligned and isolate mixed-language

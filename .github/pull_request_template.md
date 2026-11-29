@@ -8,7 +8,7 @@
 
 ## Checklist
 
-- [ ] `./gradlew testDebugUnitTest lintDebug assembleDebug` passes
+- [ ] `./gradlew testTvDebugUnitTest testPhoneDebugUnitTest lint assembleDebug` passes
 - [ ] New behaviour is off by default (a setting turns it on)
 - [ ] No personal data in code, docs, screenshots or logs (IPs, phone numbers, account names, API hashes, keys)
 - [ ] If people will notice the change, the description says what docs.vuegram.com should say about it
