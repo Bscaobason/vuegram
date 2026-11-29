@@ -2,6 +2,8 @@ package com.vuegram.presentation.phone
 
 import android.app.AlertDialog
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -17,6 +19,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.vuegram.R
 import com.vuegram.app.BackHandler
+import com.vuegram.core.Texts
 import com.vuegram.data.history.WatchEntry
 import com.vuegram.data.history.WatchHistory
 import com.vuegram.data.library.GroupChat
@@ -76,6 +79,17 @@ class PhoneLibraryFragment : Fragment(R.layout.fragment_phone_library), BackHand
         checkForUpdate(view.findViewById(R.id.update_pill))
 
         search = view.findViewById<EditText>(R.id.search).apply {
+            // Typing narrows the channel list on the spot (diacritics don't matter: "hoat" finds
+            // "Hoạt Hình"); Enter still searches every channel, as before.
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    rebuild()
+                }
+            })
+            // The field's text comes back after a re-inflation (folding): filter by it once it is back.
+            post { if (isAdded) rebuild() }
             setOnEditorActionListener { _, actionId, event ->
                 val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
                 if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE || enter) {
@@ -248,29 +262,43 @@ class PhoneLibraryFragment : Fragment(R.layout.fragment_phone_library), BackHand
         loadContinue()
     }
 
-    /** Rebuilds the chat list from chats, pinned and hidden, keeping the selected chat highlighted. */
+    /** Rebuilds the chat list from chats, pinned and hidden, keeping the selected chat highlighted.
+     * Whatever is typed in the search field narrows it (folded, so diacritics don't matter); empty
+     * shows everything, as before. */
     private fun rebuild() {
         val adapter = chatAdapter ?: return
+        val query = search?.text?.toString().orEmpty().trim()
+        val folded = Texts.fold(query)
+        val matches: (GroupChat) -> Boolean = { folded.isEmpty() || Texts.fold(it.title).contains(folded) }
         val hidden = HiddenChats.ids()
         val byId = chats.associateBy { it.id }
-        val pinned = PinnedChats.ids().filter { it !in hidden }.mapNotNull { byId[it] }
+        val pinned = PinnedChats.ids().filter { it !in hidden }.mapNotNull { byId[it] }.filter(matches)
         val pinnedIds = pinned.mapTo(HashSet()) { it.id }
+        val rest = chats.filter { it.id !in hidden && it.id !in pinnedIds && matches(it) }
+        val hiddenChats = chats.filter { it.id in hidden && matches(it) }
         val rows = mutableListOf<PhoneChatRow>()
         if (pinned.isNotEmpty()) {
             rows += PhoneChatRow.Header(getString(R.string.section_pinned))
             rows += pinned.map { PhoneChatRow.Chat(it) }
         }
-        rows += PhoneChatRow.Header(
-            getString(if (AppSettings.showPeople) R.string.section_all_chats else R.string.section_chats)
-        )
-        rows += chats.filter { it.id !in hidden && it.id !in pinnedIds }.map { PhoneChatRow.Chat(it) }
-        val hiddenChats = chats.filter { it.id in hidden }
+        if (rest.isNotEmpty()) {
+            rows += PhoneChatRow.Header(
+                getString(if (AppSettings.showPeople) R.string.section_all_chats else R.string.section_chats)
+            )
+            rows += rest.map { PhoneChatRow.Chat(it) }
+        }
         if (hiddenChats.isNotEmpty()) {
             rows += PhoneChatRow.HiddenToggle(hiddenChats.size, showHidden)
             if (showHidden) rows += hiddenChats.map { PhoneChatRow.Chat(it) }
         }
         adapter.rows = rows
         adapter.selectedId = selectedChat?.id
+        // Filtering only: a query with no matches says so, instead of an empty list with no word.
+        // With no query the status is left as it is (loading, an error, or "no chats").
+        if (folded.isNotEmpty()) {
+            view?.findViewById<TextView>(R.id.status)?.text =
+                if (rows.none { it is PhoneChatRow.Chat }) getString(R.string.search_no_results, query) else null
+        }
     }
 
     private fun toggleHidden() {

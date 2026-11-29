@@ -247,6 +247,8 @@ object LibraryRepository {
                     .filter { (groups.isEmpty() || groups.containsKey(it.chatId)) && it.chatId !in hidden }
                     .distinctBy { it.chatId to it.messageId }
                     .sortedByDescending { it.date }
+                    // The same video reposted across channels reads as a duplicate: one copy, the newest.
+                    .distinctBy(::dedupKey)
                 val next = GlobalCursor(
                     videoOffset = nextVideo ?: cursor.videoOffset,
                     documentOffset = nextFile ?: cursor.documentOffset,
@@ -257,6 +259,15 @@ object LibraryRepository {
             }
         }
     }
+
+    /**
+     * What makes two search results the same video: the same title, length and size — a repost in
+     * another channel, where the chat and the message both differ. A blank title falls back to the
+     * message itself, so two untitled videos never collapse into one.
+     */
+    internal fun dedupKey(item: MediaItem): String =
+        if (item.title.isNotBlank()) "c:${Texts.fold(item.title)}:${item.durationSeconds}:${item.fileSizeBytes}"
+        else "m:${item.chatId}:${item.messageId}"
 
     private fun searchGlobal(
         query: String,

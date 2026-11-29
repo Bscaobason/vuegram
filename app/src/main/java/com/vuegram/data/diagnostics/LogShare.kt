@@ -8,6 +8,7 @@ import android.os.Process
 import android.provider.MediaStore
 import android.util.Log
 import com.vuegram.BuildConfig
+import com.vuegram.data.stream.StreamDiagnostics
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -59,6 +60,11 @@ object LogShare {
         CrashLog.read()?.let { crash ->
             appendLine("=== Last crash ===")
             appendLine(crash)
+            appendLine()
+        }
+        StreamDiagnostics.lastFailure?.let { failure ->
+            appendLine("=== Last stream failure ===")
+            appendLine(failure)
             appendLine()
         }
         appendLine("=== Logcat (this app only) ===")

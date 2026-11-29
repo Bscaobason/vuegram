@@ -37,6 +37,18 @@ object Texts {
     fun photo() = text(R.string.feed_photo, "Photo")
     fun videoMessage() = text(R.string.label_video_message, "Video message")
     fun gif() = text(R.string.label_gif, "GIF")
+
+    /**
+     * [text] folded for searching: diacritics off, đ to d, lower case — so "hoat" finds "Hoạt Hình" and
+     * "HOẠT" finds "hoạt", however either side was typed. Vietnamese letters decompose (ơ → o + horn,
+     * ă → a + breve) except đ, which is replaced by hand.
+     */
+    fun fold(text: String): String {
+        val decomposed = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+        val noMarks = decomposed.replace(Regex("\\p{Mn}+"), "")
+        return noMarks.replace('đ', 'd').replace('Đ', 'D').lowercase(Locale.ROOT)
+    }
+
     fun file(name: String) = text(R.string.label_file, "📄 %1\$s", name)
     fun fileUnnamed() = text(R.string.label_file_unnamed, "📄 File")
     fun audio(name: String) = text(R.string.label_audio, "🎵 %1\$s", name)

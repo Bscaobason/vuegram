@@ -40,6 +40,12 @@ object TdStreamServer {
      * huge chunk it will throw away.
      */
     private const val CHUNK = 2L * 1024 * 1024
+    /**
+     * The first chunk of a stream is small: on a slow connection a full 2 MB chunk takes longer to
+     * download than the player's read timeout, so the player gives up before a single frame arrives.
+     * 512 KB arrives in a few seconds even at ~150 KB/s, and the rest stay at 2 MB.
+     */
+    private const val FIRST_CHUNK = 512L * 1024
     private const val DOWNLOAD_TIMEOUT_S = 120L
     private const val PRIORITY = 32
     /** How much of the next video is warmed up in TDLib's cache while the current one plays. */
@@ -273,6 +279,7 @@ object TdStreamServer {
         // Telegram unreachable: wait a moment for TDLib to reconnect, then fail fast (503) instead of stalling
         // the player past its own timeout on every range it asks for.
         if (!awaitConnection(CONNECTION_WAIT_MS)) {
+            StreamDiagnostics.record("TdStreamServer 503: Telegram not connected (TDLib=${TdLibClient.connection}) after ${CONNECTION_WAIT_MS}ms")
             out.write("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
             out.flush()
             return
@@ -280,6 +287,7 @@ object TdStreamServer {
         val file = call(TdApi.GetFile(fileId), 30) as? TdApi.File
         val size = file?.let { if (it.size > 0) it.size else it.expectedSize } ?: 0L
         if (size <= 0L) {
+            StreamDiagnostics.record("TdStreamServer 500: no size for file $fileId")
             out.write("HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
             out.flush()
             return
@@ -317,12 +325,15 @@ object TdStreamServer {
         }
 
         var pos = start
+        var first = true
         try {
             while (pos <= end && fileId == currentFileId) {
-                val data = readPart(fileId, pos, minOf(CHUNK, end - pos + 1))
+                val want = if (first) FIRST_CHUNK else CHUNK
+                val data = readPart(fileId, pos, minOf(want, end - pos + 1))
                 if (data.isEmpty()) break
                 out.write(data)
                 pos += data.size
+                first = false
             }
             out.flush()
         } catch (e: IOException) {

@@ -26,8 +26,9 @@ class VideoCardAdapter(
     private var frameWidth = 0
 
     fun append(more: List<MediaItem>) {
-        val known = videos.mapTo(HashSet()) { it.messageId }
-        val fresh = more.filter { it.messageId !in known }
+        // Message ids are per chat, so the same number in two chats is two videos: the pair is the key.
+        val known = videos.mapTo(HashSet()) { it.chatId to it.messageId }
+        val fresh = more.filter { (it.chatId to it.messageId) !in known }
         if (fresh.isEmpty()) return
         val start = videos.size
         videos.addAll(fresh)
