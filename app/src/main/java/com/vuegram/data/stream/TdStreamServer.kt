@@ -11,6 +11,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.security.MessageDigest
@@ -47,6 +48,8 @@ object TdStreamServer {
      */
     private const val FIRST_CHUNK = 512L * 1024
     private const val DOWNLOAD_TIMEOUT_S = 120L
+    /** How long the loopback probe in [start] may wait: a local connect that hangs is already broken. */
+    private const val PROBE_TIMEOUT_MS = 1_000
     private const val PRIORITY = 32
     /** How much of the next video is warmed up in TDLib's cache while the current one plays. */
     private const val PREFETCH_BYTES = 8L * 1024 * 1024
@@ -109,8 +112,35 @@ object TdStreamServer {
         currentToken = UUID.randomUUID().toString()
         lastServedOffset = 0L
         storageDir = context.filesDir
+        // The player connects to this socket over plain HTTP. If the device itself blocks the
+        // loopback connection (a proxy, a VPN, a locked-down profile), the player fails at once
+        // (2001 at 0ms) and nothing in the player can say why — so prove the socket is reachable
+        // from this process first, with a plain socket, and record the answer for Send log. A
+        // bogus token gets a 404, which is the proof: the server answered.
+        StreamDiagnostics.recordProbe("port=${socket.localPort} probe=${probe(socket.localPort)}")
         StreamKeepAliveService.start(context)
         return "http://127.0.0.1:${socket.localPort}/stream/$currentToken"
+    }
+
+    /**
+     * A plain-socket HEAD against our own server: it answers 404 to a bogus token, which proves the
+     * socket is listening and reachable from this process. Returns "ok" or the failure in plain words.
+     */
+    private fun probe(port: Int): String {
+        return try {
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress("127.0.0.1", port), PROBE_TIMEOUT_MS)
+                socket.soTimeout = PROBE_TIMEOUT_MS
+                socket.getOutputStream().write(
+                    "HEAD /stream/probe HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+                        .toByteArray(Charsets.US_ASCII)
+                )
+                val firstLine = socket.getInputStream().bufferedReader(Charsets.US_ASCII).readLine()
+                if (firstLine?.startsWith("HTTP/1.1 404") == true) "ok" else "unexpected reply: $firstLine"
+            }
+        } catch (e: IOException) {
+            "FAIL ${e.javaClass.simpleName}: ${e.message}"
+        }
     }
 
     /** The player is gone: stop serving and delete what was downloaded. */

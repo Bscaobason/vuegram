@@ -15,6 +15,7 @@ import com.vuegram.data.library.HiddenChats
 import com.vuegram.data.library.PinnedChats
 import com.vuegram.data.login.Login
 import com.vuegram.data.settings.AppSettings
+import com.vuegram.data.stream.LoopbackProxy
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
 
@@ -25,6 +26,9 @@ class VueGramApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // First: the player reaches the stream server on this device through HttpURLConnection, which
+        // honours the system proxy — a carrier or VPN proxy would fail that connection at once.
+        LoopbackProxy.install()
         Texts.init(this)
         CrashLog.install(this)
         if (BuildConfig.DEBUG) {

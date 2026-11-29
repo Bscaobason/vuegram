@@ -449,7 +449,11 @@ class PlayerActivity : FragmentActivity() {
             // on Telegram's download: on a slow connection that takes longer than Media3's 8 s read
             // timeout, so the player gives up before playing anything. A longer read timeout waits it
             // out instead. DefaultDataSource keeps the other schemes working (a downloaded copy's
-            // content:// URI, subtitle files); only http goes through the tuned factory.
+            // content:// URI, subtitle files); only http goes through the tuned factory. The http
+            // connection itself never goes through a proxy — LoopbackProxy, installed at app start,
+            // answers NO_PROXY for this device — because HttpURLConnection honours the system proxy,
+            // and a carrier or VPN proxy that tries to reach 127.0.0.1 from outside fails at once
+            // (2001 at 0ms) while TDLib's raw sockets work fine.
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(
                     DefaultDataSource.Factory(
@@ -488,7 +492,8 @@ class PlayerActivity : FragmentActivity() {
                     StreamDiagnostics.record(
                         "player ${error.errorCodeName} (${error.errorCode}) at ${player.currentPosition}ms; " +
                             "TDLib=${TdLibClient.connection}; fastStreaming=${AppSettings.fastStreaming}; " +
-                            "file=$playingFileId; hasPlayed=$hasPlayed; autoRetried=$streamAutoRetried"
+                            "file=$playingFileId; hasPlayed=$hasPlayed; autoRetried=$streamAutoRetried; " +
+                            "serverProbe=${StreamDiagnostics.lastServerProbe}"
                     )
                 }
                 when {

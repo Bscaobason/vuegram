@@ -9,7 +9,18 @@ object StreamDiagnostics {
     @Volatile var lastFailure: String? = null
         private set
 
+    /**
+     * The last loopback probe (TdStreamServer.start): whether this device lets the player reach the
+     * stream server at all. Kept apart from lastFailure: a working probe is not a failure.
+     */
+    @Volatile var lastServerProbe: String? = null
+        private set
+
     fun record(text: String) {
         lastFailure = text
+    }
+
+    fun recordProbe(text: String) {
+        lastServerProbe = text
     }
 }
