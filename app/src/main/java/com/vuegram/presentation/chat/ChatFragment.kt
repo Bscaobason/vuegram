@@ -1,7 +1,10 @@
 package com.vuegram.presentation.chat
 
 import android.app.AlertDialog
+import android.content.Context
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.text.BidiFormatter
 import android.text.format.DateUtils
@@ -87,6 +90,11 @@ class ChatFragment : Fragment(R.layout.fragment_chat), BackHandler, VoiceSearchH
         searchBox?.update()
         runSearch(words)
     }
+
+    /** The progress dialog of a download this screen re-attached to, and its poller; both go with the view. */
+    private var downloadDialog: AlertDialog? = null
+    private var downloadPoll: Runnable? = null
+    private val downloadHandler = Handler(Looper.getMainLooper())
 
     private val chatId get() = requireArguments().getLong(ARG_ID)
     private val chatTitle get() = requireArguments().getString(ARG_TITLE).orEmpty()
@@ -228,10 +236,28 @@ class ChatFragment : Fragment(R.layout.fragment_chat), BackHandler, VoiceSearchH
             loadMore(force = true)
         }
         WatchHistory.addListener(onHistory)
+        // Recreated (Android ended the screen): the search that was running comes back with it — the first page
+        // below loads with the restored words, instead of the unfiltered list.
+        savedInstanceState?.let {
+            query = it.getString(KEY_QUERY).orEmpty()
+            focusedPosition = it.getInt(KEY_FOCUSED, -1)
+            if (query.isNotEmpty()) search.setText(query)
+        }
         loadMore()
+        reattachDownload()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_QUERY, query)
+        outState.putInt(KEY_FOCUSED, focusedPosition)
     }
 
     override fun onDestroyView() {
+        downloadPoll?.let { downloadHandler.removeCallbacks(it) }
+        downloadPoll = null
+        downloadDialog?.takeIf { it.isShowing }?.dismiss()
+        downloadDialog = null
         refreshDone = null
         WatchHistory.removeListener(onHistory)
         searchBox = null
@@ -526,13 +552,7 @@ class ChatFragment : Fragment(R.layout.fragment_chat), BackHandler, VoiceSearchH
             item,
             onProgress = { downloaded, total ->
                 if (!isAdded || !dialog.isShowing) return@download
-                dialog.setMessage(
-                    if (total > 0) getString(
-                        R.string.download_progress,
-                        Formatter.formatShortFileSize(context, downloaded),
-                        Formatter.formatShortFileSize(context, total)
-                    ) else getString(R.string.download_unknown_size)
-                )
+                dialog.setMessage(downloadProgressText(context, downloaded, total))
             },
             onDone = { _, location ->
                 if (dialog.isShowing) dialog.dismiss()
@@ -549,6 +569,55 @@ class ChatFragment : Fragment(R.layout.fragment_chat), BackHandler, VoiceSearchH
                 Toast.makeText(requireContext(), getString(R.string.download_failed, message), Toast.LENGTH_LONG).show()
             }
         )
+    }
+
+    /** "12 MB / 48 MB", or "Downloading…" while Telegram has not said the size yet. */
+    private fun downloadProgressText(context: Context, downloaded: Long, total: Long): String =
+        if (total > 0) getString(
+            R.string.download_progress,
+            Formatter.formatShortFileSize(context, downloaded),
+            Formatter.formatShortFileSize(context, total)
+        ) else getString(R.string.download_unknown_size)
+
+    /**
+     * A download started before Android recreated this screen: its progress dialog is gone, but the download itself
+     * runs on (VideoDownload is process-wide). Show the progress again, from the download's own snapshot, so the
+     * viewer can still see it and cancel it; when it ends, the outcome shows as usual.
+     */
+    private fun reattachDownload() {
+        val current = VideoDownload.current ?: return
+        val context = requireContext()
+        val dialog = AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(current.title)
+            .setMessage(downloadProgressText(context, current.downloadedBytes, current.totalBytes))
+            .setNegativeButton(R.string.menu_cancel) { _, _ -> VideoDownload.cancel() }
+            .setCancelable(false)
+            .show()
+        downloadDialog = dialog
+        val poll = object : Runnable {
+            override fun run() {
+                if (!isAdded || !dialog.isShowing) return
+                val now = VideoDownload.current
+                if (now == null) {
+                    dialog.dismiss()
+                    downloadDialog = null
+                    when (val result = VideoDownload.lastResult) {
+                        is VideoDownload.Result.Done -> if (isAdded) AlertDialog.Builder(requireContext(), android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                            .setTitle(result.name)
+                            .setMessage(getString(R.string.download_saved, result.location))
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show()
+                        is VideoDownload.Result.Failed -> if (isAdded) Toast.makeText(requireContext(), getString(R.string.download_failed, result.message), Toast.LENGTH_LONG).show()
+                        null -> Unit
+                    }
+                    return
+                }
+                dialog.setMessage(downloadProgressText(context, now.downloadedBytes, now.totalBytes))
+                downloadHandler.postDelayed(this, 500)
+            }
+        }
+        downloadPoll = poll
+        downloadHandler.postDelayed(poll, 500)
     }
 
     private fun hideKeyboard() {
@@ -633,6 +702,9 @@ class ChatFragment : Fragment(R.layout.fragment_chat), BackHandler, VoiceSearchH
         private const val ARG_GLOBAL = "global"
         private const val ARG_QUERY = "query"
         private const val ARG_FEED = "feed"
+        /** What onSaveInstanceState keeps: the search that was running, and the focused card. */
+        private const val KEY_QUERY = "query"
+        private const val KEY_FOCUSED = "focused_position"
 
         fun minutes(ms: Long) = ((ms + 59_999) / 60_000).toInt()
 

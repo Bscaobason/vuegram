@@ -47,6 +47,21 @@ object VideoDownload {
     @Volatile private var currentFileId = 0
     @Volatile private var cancelled = false
 
+    /** What is downloading now, for a screen recreated mid-download (a fold, or Android ending the activity): the
+     * download itself runs on [io] and survives, so the screen can show its progress again instead of losing it. */
+    data class Current(val title: String, val fileId: Int, val downloadedBytes: Long, val totalBytes: Long)
+
+    /** How the last download ended; a recreated screen shows the outcome when the download it re-attached to ends. */
+    sealed interface Result {
+        data class Done(val name: String, val location: String) : Result
+        data class Failed(val message: String) : Result
+    }
+
+    @Volatile var current: Current? = null
+        private set
+    @Volatile var lastResult: Result? = null
+        private set
+
     /** True while a download is running; the menu offers nothing else until it finishes. */
     val isDownloading: Boolean get() = currentFileId != 0
 
@@ -76,6 +91,8 @@ object VideoDownload {
         // Set before queueing, so a second call in the same moment sees it and is refused.
         currentFileId = fileId
         cancelled = false
+        lastResult = null
+        current = Current(item.title, fileId, 0, item.fileSizeBytes)
         io.execute {
             try {
                 var total = item.fileSizeBytes
@@ -92,11 +109,13 @@ object VideoDownload {
                         total = file.size.takeIf { it > 0 } ?: file.expectedSize.takeIf { it > 0 } ?: total
                         local = file.local ?: throw IOException("Telegram stopped answering about this file.")
                         val downloaded = local.downloadedSize
+                        current = Current(item.title, fileId, downloaded, total)
                         main.post { onProgress(downloaded, total) }
                         if (local.isDownloadingCompleted) break
                         if (!local.isDownloadingActive) throw IOException("The download stopped before it finished.")
                     }
                 } else {
+                    current = Current(item.title, fileId, total, total)
                     main.post { onProgress(total, total) }
                 }
                 val path = local?.path?.takeIf { it.isNotBlank() }
@@ -105,15 +124,21 @@ object VideoDownload {
                 if (!source.exists() || source.length() <= 0) throw IOException("The downloaded file is empty.")
                 if (total > 0 && source.length() < total) throw IOException("The downloaded file is incomplete.")
                 val name = fileNameFor(item.title, item.messageId)
-                val location = export(app, source, name).second
+                val exported = export(app, source, name)
+                lastResult = Result.Done(exported.first, exported.second)
+                val location = exported.second
                 main.post { onDone(name, location) }
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
+                lastResult = Result.Failed("Download cancelled.")
                 main.post { onError("Download cancelled.") }
             } catch (e: Exception) {
                 Log.w(TAG, "download $fileId failed", e)
-                main.post { onError(e.message?.takeIf { it.isNotBlank() } ?: "The download failed.") }
+                val message = e.message?.takeIf { it.isNotBlank() } ?: "The download failed."
+                lastResult = Result.Failed(message)
+                main.post { onError(message) }
             } finally {
+                current = null
                 currentFileId = 0
                 cancelled = false
             }

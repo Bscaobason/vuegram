@@ -186,6 +186,24 @@ class PlayerActivity : FragmentActivity() {
         @Suppress("DEPRECATION")
         current = intent.getSerializableExtra(EXTRA_CURRENT) as? Video
         playingFileId = current?.fileId ?: 0
+        // Recreated (Android ended the player, or "Don't keep activities"): the intent still holds the FIRST video
+        // and its resume point, so prefer what was saved — the video playing now, its queue, and where it had got to.
+        // Without this a recreated player restarts the first video from its old position.
+        savedInstanceState?.let { saved ->
+            @Suppress("DEPRECATION", "UNCHECKED_CAST")
+            (saved.getSerializable(STATE_QUEUE) as? ArrayList<Video>)?.let { queue.clear(); queue.addAll(it) }
+            @Suppress("DEPRECATION", "UNCHECKED_CAST")
+            (saved.getSerializable(STATE_PREVIOUS) as? ArrayList<Video>)?.let { previous.clear(); previous.addAll(it) }
+            @Suppress("DEPRECATION")
+            (saved.getSerializable(STATE_CURRENT) as? Video)?.let { current = it }
+            saved.getString(STATE_URL)?.let { url = it }
+            saved.getString(STATE_TITLE)?.let { title = it }
+            saved.getString(STATE_CHAT)?.let { chatTitle = it }
+            startAtMs = saved.getLong(STATE_POSITION_MS, startAtMs)
+            speed = saved.getFloat(STATE_SPEED, speed)
+            preferredHeight = saved.getInt(STATE_HEIGHT, preferredHeight)
+            playingFileId = saved.getInt(STATE_FILE_ID, playingFileId)
+        }
         titleView.text = title
         findViewById<TextView>(R.id.player_chat).text = BidiFormatter.getInstance().unicodeWrap(chatTitle)
         alignWithTitle(titleView, findViewById(R.id.player_chat))
@@ -1019,18 +1037,56 @@ class PlayerActivity : FragmentActivity() {
         mpvLauncher.launch(mpv)
     }
 
-    /** Leaving the player (Back, Home, another app, the sleep timer): remember where it stopped, then close it. */
+    /**
+     * The video playing now, its queue, and where it had got to — the intent only holds the first video and its
+     * resume point, so without this a recreated player restarts that video from its old position. The videos travel
+     * light (no tiny previews), as they do in the intent.
+     */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::player.isInitialized) outState.putLong(STATE_POSITION_MS, player.currentPosition)
+        current?.let { outState.putSerializable(STATE_CURRENT, it) }
+        outState.putSerializable(STATE_QUEUE, ArrayList(queue))
+        outState.putSerializable(STATE_PREVIOUS, ArrayList(previous))
+        outState.putString(STATE_URL, url)
+        outState.putString(STATE_TITLE, title)
+        outState.putString(STATE_CHAT, chatTitle)
+        outState.putFloat(STATE_SPEED, speed)
+        outState.putInt(STATE_HEIGHT, preferredHeight)
+        outState.putInt(STATE_FILE_ID, playingFileId)
+    }
+
+    /** Leaving the player for good (Back, Home, standby): remember where it stopped, then close it. A fold only stops
+     * it for a moment while the screen changes, so the close waits a few seconds — a quick return cancels it. */
+    private val finishAfterStop = Runnable {
+        if (done || isFinishing || isDestroyed) return@Runnable
+        done = true
+        if (::player.isInitialized) {
+            WatchHistory.finishPending(player.currentPosition, player.duration.takeIf { it > 0 })
+        }
+        finish()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        handler.removeCallbacks(finishAfterStop)
+    }
+
     override fun onStop() {
         super.onStop()
-        if (!done) {
-            done = true
-            val length = player.duration.takeIf { it > 0 }
-            WatchHistory.finishPending(player.currentPosition, length)
-            finish()
+        if (!done && ::player.isInitialized) {
+            WatchHistory.checkpoint(player.currentPosition, player.duration.takeIf { it > 0 } ?: 0L)
+            handler.postDelayed(finishAfterStop, STOP_FINISH_DELAY_MS)
         }
     }
 
     override fun onDestroy() {
+        // Back (or the delayed close) already recorded the stop; a destroyed player that never got there records it
+        // here, before the player goes — the delayed close is cancelled with the other callbacks below.
+        if (isFinishing && !done && ::player.isInitialized) {
+            done = true
+            WatchHistory.finishPending(player.currentPosition, player.duration.takeIf { it > 0 })
+        }
         handler.removeCallbacksAndMessages(null)
         player.release()
         // Home or standby closes the player without VueGram's main screen coming back: stop the stream (and its
@@ -1052,6 +1108,19 @@ class PlayerActivity : FragmentActivity() {
         private const val EXTRA_UP_NEXT = "up_next"
         private const val EXTRA_CURRENT = "current"
         private const val EXTRA_PREVIOUS = "previous"
+        /** What onSaveInstanceState keeps: the video playing now, its queues, and where it had got to. */
+        private const val STATE_POSITION_MS = "position_ms"
+        private const val STATE_CURRENT = "current"
+        private const val STATE_QUEUE = "queue"
+        private const val STATE_PREVIOUS = "previous"
+        private const val STATE_URL = "url"
+        private const val STATE_TITLE = "title"
+        private const val STATE_CHAT = "chat"
+        private const val STATE_SPEED = "speed"
+        private const val STATE_HEIGHT = "preferred_height"
+        private const val STATE_FILE_ID = "playing_file_id"
+        /** How long a stop may last before the player closes for good (a fold's stop is far shorter). */
+        private const val STOP_FINISH_DELAY_MS = 3_000L
         /** Previous after this much of a video goes back to its start instead of to the video before it. */
         private const val RESTART_MS = 5_000L
         /** Media3's "could not parse" errors (container or subtitle, malformed or unsupported). */

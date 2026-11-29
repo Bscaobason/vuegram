@@ -2,6 +2,7 @@ package com.vuegram.app
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -44,10 +45,16 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Android ended VueGram in the background and is bringing it back: its saved screens would ask TDLib for
-        // chats before TDLib is signed in again. Start clean instead; the library shows as soon as TDLib is ready.
-        // (Recreated in a running VueGram, after a language change say, TDLib is ready and the screens are kept.)
-        startedClean = savedInstanceState != null && Login.state.value != Login.State.Ready
+        // A TV stays landscape, as before; a phone follows the device, so folding it never restarts this screen
+        // (the manifest also declares configChanges for the fold). The lock is set here rather than in the manifest
+        // because only a TV wants it.
+        if (DeviceForm.isTelevision(this)) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        // Android ended VueGram in the background and is bringing it back: TDLib is starting again, so its saved
+        // screens would ask TDLib for chats before it is signed in. Start clean instead; the library shows as soon
+        // as TDLib is ready. (Recreated in a running VueGram — a fold, say, or a language change — the saved screens
+        // are kept: TDLib is already up, or the viewer is mid-sign-in and the typed keys, phone number or code must
+        // survive, so only a cold start drops them.)
+        startedClean = savedInstanceState != null && shouldDropSavedState(Login.state.value)
         super.onCreate(if (startedClean) null else savedInstanceState)
         setContentView(R.layout.activity_main)
         setupBackHandler()
@@ -143,3 +150,10 @@ class MainActivity : FragmentActivity() {
 
 /** How long after the first Back on the library a second one closes VueGram. */
 private const val EXIT_WINDOW_MS = 2_000L
+
+/**
+ * True when a restored MainActivity must drop its saved screens: only while TDLib itself is starting again (Android
+ * ended VueGram in the background). While the viewer is mid-sign-in the saved onboarding screen — and whatever they
+ * typed in it — is kept, and once signed in the saved library and chat screens are kept too.
+ */
+internal fun shouldDropSavedState(loginState: Login.State): Boolean = loginState == Login.State.Starting
