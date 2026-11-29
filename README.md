@@ -40,10 +40,11 @@ VueGram keeps itself up to date from then on. Step by step: [Getting started](ht
   rare file it can't play in [mpv-android](https://github.com/mpv-android/mpv-android).
 - **Search** across every group and channel, by typing or with the TV's **voice search**.
 - **Picks up where you left off:** your place in every video, what you've watched and what you've hidden.
-- **Faster streaming (off by default):** Settings › Faster streaming grows the player buffer and warms up the next
+- **Faster streaming (off by default):** Settings › Faster streaming grows the player buffer, downloads the video
+  playing ahead into cache while it plays (up to 16 MB ahead, never below 500 MB free space), and warms up the next
   video while the current one plays. Hold OK on a video and choose **Download for offline viewing** to save a copy
   to Downloads/VueGram TV.
-- **On a phone (1.1.0):** the same app and signature, with a touch interface and bottom tabs (Library, Downloads,
+- **On a phone (1.2.0):** the same app and signature, with a touch interface and bottom tabs (Library, Downloads,
   Settings). Folded it is one column; unfolded — a foldable like the Honor Magic V3 — it is two panes, the chat list
   and the open chat side by side; half-opened it stacks them on the hinge (Flex Mode). Signing in is its own phone
   screen: type the API keys, then the phone number and login code (the QR code is a small secondary option). The

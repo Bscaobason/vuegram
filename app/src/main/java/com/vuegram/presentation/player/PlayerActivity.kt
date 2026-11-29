@@ -116,6 +116,14 @@ class PlayerActivity : FragmentActivity() {
     private var done = false
     /** The software-decoders-first retry has been used; the next decoder error goes to mpv. */
     private var triedSoftware = false
+    /** The video has played at least briefly: load failures before that are stream problems, not codec problems. */
+    private var hasPlayed = false
+    /** The one silent stream retry for this video has been used; after that the viewer decides. */
+    private var streamAutoRetried = false
+    /** The silent stream retry waiting to run; cancelled when another video starts or the player closes. */
+    private var pendingStreamRetry: Runnable? = null
+    /** A file already on the device (a downloaded copy): no Telegram stream to retry. */
+    private var isLocal = false
 
     /** The stream playing now, and the videos that can follow it (see [Player.upNext]). */
     private var url = ""
@@ -204,6 +212,8 @@ class PlayerActivity : FragmentActivity() {
             preferredHeight = saved.getInt(STATE_HEIGHT, preferredHeight)
             playingFileId = saved.getInt(STATE_FILE_ID, playingFileId)
         }
+        // A downloaded copy is played by its content URI; the stream URL always starts with http://127.0.0.1.
+        isLocal = url.startsWith("content://")
         titleView.text = title
         findViewById<TextView>(R.id.player_chat).text = BidiFormatter.getInstance().unicodeWrap(chatTitle)
         alignWithTitle(titleView, findViewById(R.id.player_chat))
@@ -438,6 +448,7 @@ class PlayerActivity : FragmentActivity() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) hasPlayed = true
                 playIcon.setImageResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
                 playButton.contentDescription = getString(if (isPlaying) R.string.player_pause else R.string.player_play)
                 if (playButton.hasFocus()) controlLabel.text = labelOf(R.id.control_play)
@@ -453,7 +464,11 @@ class PlayerActivity : FragmentActivity() {
                 when {
                     dropBrokenSubtitles(error) -> Unit
                     // The stream itself failed (network, or Telegram slowing down): mpv would fail the same way.
-                    isStreamError(error) -> showStreamError()
+                    isStreamError(error) -> onStreamError()
+                    // Before the video has ever played, a container error means the bytes delivered were
+                    // unusable (a truncated stream), not a codec the TV lacks: offer the retry, don't hand
+                    // to mpv and leave.
+                    !hasPlayed && error.errorCode in PARSING_ERRORS -> onStreamError()
                     isDecoderError(error) && !triedSoftware -> retryInSoftware()
                     else -> handToMpv()
                 }
@@ -470,6 +485,7 @@ class PlayerActivity : FragmentActivity() {
      */
     private fun load(atMs: Long) {
         val token = ++loadToken
+        hasPlayed = false
         sideSubtitles = emptyList()
         player.setMediaItem(mediaItem())
         if (atMs > 0) player.seekTo(atMs)
@@ -517,6 +533,11 @@ class PlayerActivity : FragmentActivity() {
 
     /** The end: it counts as watched; then "Up next", unless the sleep timer said "end of this video". */
     private fun onEnded() {
+        // Ended without ever playing: the stream delivered nothing usable, so this is a load failure, not a watched video.
+        if (!hasPlayed) {
+            onStreamError()
+            return
+        }
         if (done) return
         done = true
         // Back is for the countdown now, not for leaving the buttons.
@@ -590,6 +611,9 @@ class PlayerActivity : FragmentActivity() {
      * resume point and history entry.
      */
     private fun start(video: Video) {
+        pendingStreamRetry?.let { handler.removeCallbacks(it) }
+        pendingStreamRetry = null
+        streamAutoRetried = false
         val quality = if (preferredHeight > 0) {
             qualityChoices(video).filter { !it.original && it.height <= preferredHeight }.maxByOrNull { it.height }
         } else {
@@ -631,29 +655,65 @@ class PlayerActivity : FragmentActivity() {
     /** Input/output errors (codes 2000-2999): the stream from TdStreamServer broke, not the file's format. */
     private fun isStreamError(error: PlaybackException) = error.errorCode in 2000..2999
 
-    /** Says the video stopped loading, and offers Try again (from the same spot) or Close. Never retries by itself. */
+    /**
+     * The stream failed: one silent clean restart first (a transient drop recovers without the viewer doing
+     * anything); the dialog only when that fails too. Never a loop: one automatic retry per video.
+     */
+    private fun onStreamError() {
+        if (done || isFinishing || isDestroyed) return
+        if (isLocal) {
+            // A file already on the device: there is no stream to retry, and Telegram is not involved.
+            Toast.makeText(this, R.string.player_local_cannot_play, Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+        if (!streamAutoRetried) {
+            streamAutoRetried = true
+            val retry = Runnable {
+                pendingStreamRetry = null
+                if (done || isFinishing || isDestroyed) return@Runnable
+                retryStream()
+            }
+            pendingStreamRetry = retry
+            handler.postDelayed(retry, STREAM_RETRY_DELAY_MS)
+            return
+        }
+        showStreamError()
+    }
+
+    /** Says the video stopped loading, and offers Try again (a clean restart from the same spot) or Close. */
     private fun showStreamError() {
         if (done || isFinishing || isDestroyed) return
         AlertDialog.Builder(this, DIALOG)
             .setTitle(R.string.player_stream_error_title)
             .setMessage(R.string.error_network)
             .setCancelable(false)
-            .setPositiveButton(R.string.action_retry) { _, _ ->
-                player.seekTo(player.currentPosition)
-                player.prepare()
-                player.playWhenReady = true
-            }
+            .setPositiveButton(R.string.action_retry) { _, _ -> retryStream() }
             .setNegativeButton(R.string.close_player) { _, _ -> finish() }
             .show()
+    }
+
+    /**
+     * Restarts the stream from where it stopped, on a fresh player: retrying on the errored player can fail
+     * again with a different error and leave the player. The restart itself never finishes the activity.
+     */
+    private fun retryStream() {
+        triedSoftware = false
+        restartPlayer(player.currentPosition, softwareFirst = false)
     }
 
     /** Plays the video again from where it stopped, with the software decoders first. */
     private fun retryInSoftware() {
         triedSoftware = true
-        val at = player.currentPosition.takeIf { it > 0 } ?: startAtMs
-        Log.i(TAG, "retrying with software decoders at ${at}ms")
+        restartPlayer(player.currentPosition, softwareFirst = true)
+    }
+
+    /** Rebuilds the player and restarts the stream at [atMs]: a clean load with a fresh extractor and timeline. */
+    private fun restartPlayer(atMs: Long, softwareFirst: Boolean) {
+        val at = atMs.takeIf { it > 0 } ?: startAtMs
+        Log.i(TAG, "restarting the player at ${at}ms (software first: $softwareFirst)")
         player.release()
-        startPlayer(at, softwareFirst = true)
+        startPlayer(at, softwareFirst)
     }
 
     private fun isDecoderError(error: PlaybackException) = error.errorCode in DECODER_ERRORS
@@ -1129,6 +1189,8 @@ class PlayerActivity : FragmentActivity() {
         private const val STATE_FILE_ID = "playing_file_id"
         /** How long a stop may last before the player closes for good (a fold's stop is far shorter). */
         private const val STOP_FINISH_DELAY_MS = 3_000L
+        /** How long the one silent stream retry waits, so a transient drop has a moment to clear. */
+        private const val STREAM_RETRY_DELAY_MS = 1_500L
         /** Previous after this much of a video goes back to its start instead of to the video before it. */
         private const val RESTART_MS = 5_000L
         /** Media3's "could not parse" errors (container or subtitle, malformed or unsupported). */
@@ -1175,5 +1237,16 @@ class PlayerActivity : FragmentActivity() {
                 .putExtra(EXTRA_CURRENT, video)
                 .putExtra(EXTRA_UP_NEXT, ArrayList(upNext))
                 .putExtra(EXTRA_PREVIOUS, ArrayList(previous))
+
+        /**
+         * A video file already on the device (a downloaded copy), played by its content URI — no Telegram
+         * stream involved, so no resume point, queue, or history entry.
+         */
+        fun intentForLocal(context: Context, uri: Uri, title: String): Intent =
+            Intent(context, PlayerActivity::class.java)
+                .putExtra(EXTRA_URL, uri.toString())
+                .putExtra(EXTRA_TITLE, title)
+                .putExtra(EXTRA_CHAT, "")
+                .putExtra(EXTRA_RESUME_MS, 0L)
     }
 }

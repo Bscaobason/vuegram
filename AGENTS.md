@@ -33,6 +33,13 @@ Notes for coding agents working on VueGram TV. People should start with `README.
   video and once per process at start (`clearVideoCacheOnce`). Keep it that way. The one exception is an explicit
   offline download (`VideoDownload`): it copies a finished file out of TDLib's cache to Downloads/VueGram TV, and only
   that exported copy survives. Never keep a streamed video by skipping the delete.
+- **Progressive stream cache (Faster streaming).** With Settings › Faster streaming on, TdStreamServer downloads
+  the video playing ahead of the playhead, up to 16 MB ahead, chained one 2 MB chunk at a time on its single prefetch
+  thread (`chainPrefetch`, gated by `shouldPrefetchAhead`: stops below 500 MB free space). With the toggle off, only
+  the next chunk is warmed, as before. The warmed bytes are still cache, not storage — the delete above still applies.
+  Keep the gate in the pure function and its unit test (`StreamCacheTest`); don't scatter free-space checks through
+  the server.
+- **Stream failures retry once, then ask.** A stream error first restarts the player once on its own (`onStreamError`, 1.5 s later); only when that fails too does the "Video đã ngừng tải" dialog offer Try again — which restarts the player cleanly from the same spot, never the errored player. A container error, or an end, before the video has ever played is a load failure too, not a codec problem: it gets the same retry, never mpv. TdStreamServer waits up to 5 s for TDLib to be connected and then fails fast with a 503, so a dead Telegram connection never stalls the player past its own timeout or holds the read lock for the whole download timeout.
 - **No bots or third-party servers** for playback, and no analytics or crash reporting services. The crash log stays
   on the TV. Nothing is backed up by Android (`allowBackup="false"`, `res/xml/data_extraction_rules.xml`): the TDLib
   session and API keys must never leave the TV.
@@ -80,7 +87,8 @@ the phone screens, and never put touch-only behaviour in the TV screens — each
   of focus. The phone library skips the TV's folder tabs and per-channel rows: one list, pinned first.
 - **Downloads tab.** `DownloadedFiles` lists the exported videos from MediaStore (`Download/VueGram TV`, newest
   first); below Android 10 it lists the app's own Downloads folder and shares files through the `FileProvider`. Tap
-  plays with the phone's video player, long press deletes the exported file. A download still running is not listed
+  plays the copy in VueGram's own player (`PlayerActivity.intentForLocal`, by its content URI), long press deletes
+  the exported file. A download still running is not listed
   yet — its title and progress show in the note above the list (from `VideoDownload.current`, polled twice a second),
   and it appears when it finishes. A chat recreated mid-download re-attaches its progress dialog the same way the TV
   chat does (`reattachDownload`).

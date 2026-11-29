@@ -81,9 +81,9 @@
     <string name="downloads_delete_confirm">Delete %1$s from Downloads?</string>
     <string name="downloads_delete">Delete</string>
     <string name="downloads_deleted">Deleted</string>
-    <string name="downloads_open_failed">No app can play this file.</string>
     <string name="player_seek_label">%1$s  ·  %2$s</string>
     <string name="player_cannot_play">This video\'s format cannot be played here, and mpv is not installed.</string>
+    <string name="player_local_cannot_play">This downloaded file cannot be played.</string>
     <string name="player_stream_error_title">The video stopped loading</string>
     <string name="close_player">Close</string>
     <string name="player_opening_mpv">Opening this video in mpv…</string>
@@ -249,7 +249,7 @@
     <string name="settings_play_next">Play next</string>
     <string name="settings_play_next_summary">When a video ends, the chat\'s next video starts after a 10-second countdown.</string>
     <string name="settings_fast_streaming">Faster streaming</string>
-    <string name="settings_fast_streaming_summary">A bigger player buffer and the next video warmed up while this one plays. Uses more RAM and data; leave it off on a 1 GB TV.</string>
+    <string name="settings_fast_streaming_summary">A bigger player buffer, the video playing downloaded ahead into cache while it plays, and the next video warmed up. Uses more RAM and data; leave it off on a 1 GB TV.</string>
 
     <string name="voice_search">Search by voice</string>
     <string name="voice_prompt">Say what to search for</string>

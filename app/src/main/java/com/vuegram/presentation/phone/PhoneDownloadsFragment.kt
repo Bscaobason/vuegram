@@ -1,9 +1,7 @@
 package com.vuegram.presentation.phone
 
-import android.app.AlertDialog
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -20,10 +18,11 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.vuegram.R
 import com.vuegram.data.download.VideoDownload
+import com.vuegram.presentation.player.PlayerActivity
 
 /**
- * The videos downloaded for offline viewing, newest first. Tap one to play it with the phone's
- * video player; a long press deletes the exported file. A download still running is not listed
+ * The videos downloaded for offline viewing, newest first. Tap one to play it in VueGram's own
+ * player; a long press deletes the exported file. A download still running is not listed
  * yet — its title and progress show in the note above the list, and it appears here when it finishes.
  */
 class PhoneDownloadsFragment : Fragment(R.layout.fragment_phone_downloads) {
@@ -101,15 +100,9 @@ class PhoneDownloadsFragment : Fragment(R.layout.fragment_phone_downloads) {
         note.text = "${current.title}\n$progress"
     }
 
+    /** Plays the downloaded file in VueGram's own player: no other app to resolve, no permission to grant. */
     private fun openFile(file: DownloadedFile) {
-        val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(file.uri, "video/*")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        try {
-            startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(requireContext(), R.string.downloads_open_failed, Toast.LENGTH_LONG).show()
-        }
+        startActivity(PlayerActivity.intentForLocal(requireContext(), file.uri, file.name))
     }
 
     private fun confirmDelete(file: DownloadedFile) {
