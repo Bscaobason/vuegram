@@ -33,6 +33,12 @@ Notes for coding agents working on VueGram TV. People should start with `README.
   video and once per process at start (`clearVideoCacheOnce`). Keep it that way. The one exception is an explicit
   offline download (`VideoDownload`): it copies a finished file out of TDLib's cache to Downloads/VueGram TV, and only
   that exported copy survives. Never keep a streamed video by skipping the delete.
+- **Progressive stream cache (Faster streaming).** With Settings › Faster streaming on, TdStreamServer downloads
+  the video playing ahead of the playhead, up to 16 MB ahead, chained one 2 MB chunk at a time on its single prefetch
+  thread (`chainPrefetch`, gated by `shouldPrefetchAhead`: stops below 500 MB free space). With the toggle off, only
+  the next chunk is warmed, as before. The warmed bytes are still cache, not storage — the delete above still applies.
+  Keep the gate in the pure function and its unit test (`StreamCacheTest`); don't scatter free-space checks through
+  the server.
 - **No bots or third-party servers** for playback, and no analytics or crash reporting services. The crash log stays
   on the TV. Nothing is backed up by Android (`allowBackup="false"`, `res/xml/data_extraction_rules.xml`): the TDLib
   session and API keys must never leave the TV.

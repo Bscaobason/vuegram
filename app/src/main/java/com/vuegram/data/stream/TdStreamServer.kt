@@ -3,8 +3,10 @@ package com.vuegram.data.stream
 import android.content.Context
 import android.util.Log
 import com.vuegram.core.tdlib.client.TdLibClient
+import com.vuegram.data.settings.AppSettings
 import org.drinkless.tdlib.TdApi
 import java.io.BufferedOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.net.InetAddress
@@ -43,6 +45,14 @@ object TdStreamServer {
     private const val PREFETCH_BYTES = 8L * 1024 * 1024
     /** Below the stream's own priority, so warming the next video never starves the one playing. */
     private const val PREFETCH_PRIORITY = 16
+    /**
+     * With Faster streaming on, the video playing is downloaded ahead of the playhead this far, so a slow
+     * connection does not stall playback: 8 chunks (16 MB). The one-chunk warm below it stays unconditional.
+     */
+    internal const val LOOKAHEAD_CHUNKS = 8
+    internal val LOOKAHEAD_BYTES = LOOKAHEAD_CHUNKS * CHUNK
+    /** Background prefetch stops while the disk has less than this usable: never fill a small TV. */
+    internal const val MIN_FREE_BYTES = 500L * 1024 * 1024
     /** A player needs one or two connections at a time; anything beyond this is turned away. */
     private const val MAX_CONNECTIONS = 6
     private const val HEADER_DEADLINE_MS = 5_000L
@@ -72,6 +82,11 @@ object TdStreamServer {
     @Volatile private var currentFileId = 0
     @Volatile private var currentToken = ""
 
+    /** Where the player has got to in the video playing (end of the last part served). */
+    @Volatile private var lastServedOffset = 0L
+    /** The app's files dir, for the free-space gate (usable space is per partition, as TDLib's cache). */
+    @Volatile private var storageDir: File? = null
+
     /** Returns the URL the player opens for [fileId]; the previous video's file is deleted first. */
     @Synchronized
     fun start(context: Context, fileId: Int): String {
@@ -83,6 +98,8 @@ object TdStreamServer {
         if (previous != 0 && previous != fileId) deleteFile(previous)
         currentFileId = fileId
         currentToken = UUID.randomUUID().toString()
+        lastServedOffset = 0L
+        storageDir = context.filesDir
         StreamKeepAliveService.start(context)
         return "http://127.0.0.1:${socket.localPort}/stream/$currentToken"
     }
@@ -95,6 +112,7 @@ object TdStreamServer {
         val fileId = currentFileId
         currentFileId = 0
         currentToken = ""
+        lastServedOffset = 0L
         StreamKeepAliveService.stop(context)
         if (fileId != 0) deleteFile(fileId)
     }
@@ -117,7 +135,14 @@ object TdStreamServer {
         }
     }
 
-    /** Warms up the chunk after the one just served, so the player rarely waits on a download. */
+    /**
+     * Warms up the chunk after the one just served, so the player rarely waits on a download. With Faster
+     * streaming on, the warm chains on: each warmed chunk queues the next one, up to [LOOKAHEAD_BYTES] ahead
+     * of the playhead, so the video playing is downloaded progressively into TDLib's cache while it plays.
+     * The chain stops when the video is released, the player seeks (a fresh read starts a new chain), the
+     * disk runs low, or the window is full. The warmed bytes are still TDLib's cache, not storage: they go
+     * with the next [start] / [release], as before.
+     */
     private fun prefetchChunk(fileId: Int, offset: Long) {
         if (fileId == 0 || fileId != currentFileId) return
         prefetchPool.execute {
@@ -126,9 +151,26 @@ object TdStreamServer {
                 call(TdApi.DownloadFile(fileId, PRIORITY, offset, CHUNK, true), DOWNLOAD_TIMEOUT_S)
             } catch (e: Exception) {
                 Log.d(TAG, "prefetch chunk $fileId@$offset failed: ${e.message}")
+                return@execute
             }
+            if (AppSettings.fastStreaming) chainPrefetch(fileId, offset + CHUNK)
         }
     }
+
+    /** Queues the next chunk of the chain, unless the window is full or the disk is low. */
+    private fun chainPrefetch(fileId: Int, nextOffset: Long) {
+        if (fileId != currentFileId) return
+        val served = lastServedOffset
+        // The player sought ahead of this chain: stop it; a read at the new position starts a fresh one.
+        if (nextOffset < served) return
+        val free = storageDir?.usableSpace ?: Long.MAX_VALUE
+        if (!shouldPrefetchAhead(free, nextOffset - served)) return
+        prefetchChunk(fileId, nextOffset)
+    }
+
+    /** True while there is room to download [aheadBytes] further ahead of playback. */
+    internal fun shouldPrefetchAhead(freeBytes: Long, aheadBytes: Long): Boolean =
+        freeBytes >= MIN_FREE_BYTES && aheadBytes < LOOKAHEAD_BYTES
 
     /**
      * Deletes every cached video, document and animation, once per process: at the first start, and also when
@@ -291,6 +333,7 @@ object TdStreamServer {
             if (download is TdApi.Error) throw IOException("download failed: ${download.message}")
             val part = call(TdApi.ReadFilePart(fileId, offset, count), 30)
             if (part is TdApi.Data && part.data.isNotEmpty()) {
+                lastServedOffset = offset + part.data.size
                 // Warm the next chunk now, while the player plays this one, instead of waiting
                 // for it to ask. Submitting only queues the work; the prefetch thread does it.
                 prefetchChunk(fileId, offset + part.data.size)

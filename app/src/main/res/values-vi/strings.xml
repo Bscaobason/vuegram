@@ -247,7 +247,7 @@
     <string name="settings_play_next">Phát tiếp</string>
     <string name="settings_play_next_summary">Khi một video kết thúc, video tiếp theo của đoạn chat sẽ phát sau 10 giây đếm ngược.</string>
     <string name="settings_fast_streaming">Phát trực tuyến nhanh hơn</string>
-    <string name="settings_fast_streaming_summary">Bộ đệm phát lớn hơn và video tiếp theo được chuẩn bị sẵn trong khi video này đang phát. Tốn nhiều RAM và dữ liệu hơn; trên TV 1 GB thì nên tắt.</string>
+    <string name="settings_fast_streaming_summary">Bộ đệm phát lớn hơn, video đang phát được tải trước vào bộ nhớ đệm trong khi phát, và video tiếp theo được chuẩn bị sẵn. Tốn nhiều RAM và dữ liệu hơn; trên TV 1 GB thì nên tắt.</string>
 
     <string name="voice_search">Tìm bằng giọng nói</string>
     <string name="voice_prompt">Nói điều bạn muốn tìm</string>
