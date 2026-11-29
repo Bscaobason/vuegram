@@ -18,6 +18,12 @@
 
     <string name="library_title">Kênh của bạn</string>
     <string name="library_empty">Chưa có nhóm hay kênh nào</string>
+    <string name="phone_tab_library">Thư viện</string>
+    <string name="phone_tab_downloads">Đã tải</string>
+    <string name="phone_no_chat_selected">Chọn một kênh để xem video</string>
+    <string name="phone_onboarding_welcome_body">Các kênh và nhóm Telegram của bạn, trên điện thoại. Cài đặt mất khoảng hai phút: API keys Telegram của bạn, rồi số điện thoại và mã đăng nhập.</string>
+    <string name="phone_onboarding_keys_body">VueGram kết nối Telegram bằng API ID và hash của riêng bạn. Miễn phí: trên my.telegram.org, đăng nhập bằng số điện thoại, mở API development tools và tạo một app (tên gì cũng được). Rồi nhập hai giá trị bên dưới.</string>
+    <string name="phone_onboarding_qr_body">Mở Telegram trên một thiết bị khác, vào Cài đặt › Thiết bị, bấm Thêm thiết bị rồi hướng camera vào mã này. Bạn cần Telegram trên thiết bị thứ hai — điện thoại này không quét được mã hiện trên chính nó.</string>
     <string name="kind_channel">Kênh</string>
     <string name="kind_group">Nhóm</string>
     <string name="chat_empty">Không có video trong đoạn chat này</string>
@@ -67,6 +73,13 @@
     <string name="download_unknown_size">Đang tải…</string>
     <string name="download_saved">Đã lưu vào %1$s</string>
     <string name="download_failed">Tải về thất bại: %1$s</string>
+    <string name="downloads_empty">Chưa có video nào được tải về</string>
+    <string name="downloads_running">Đang tải một video — tải xong sẽ hiện ở đây.</string>
+    <string name="downloads_delete_title">Xóa video đã tải?</string>
+    <string name="downloads_delete_confirm">Xóa %1$s khỏi mục Đã tải?</string>
+    <string name="downloads_delete">Xóa</string>
+    <string name="downloads_deleted">Đã xóa</string>
+    <string name="downloads_open_failed">Không có ứng dụng nào phát được file này.</string>
     <string name="player_seek_label">%1$s  ·  %2$s</string>
     <string name="player_cannot_play">Định dạng video này không phát được ở đây, và mpv chưa được cài.</string>
     <string name="player_stream_error_title">Video đã ngừng tải</string>

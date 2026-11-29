@@ -85,6 +85,15 @@ object Login {
         send(TdApi.RequestQrCodeAuthentication(longArrayOf()))
     }
 
+    /**
+     * The phone signs in with a phone number first: remember that before TDLib asks, so the QR code never shows
+     * unasked on a phone (it needs a second device to scan). Only the preference is set — the state itself is
+     * untouched. The TV never calls this and keeps the QR code first.
+     */
+    fun preferPhoneLogin() {
+        preferPhone(true)
+    }
+
     /** Switches to signing in with a phone number; from the QR code that takes a quick restart (see the class doc). */
     fun usePhoneNumber() {
         preferPhone(true)

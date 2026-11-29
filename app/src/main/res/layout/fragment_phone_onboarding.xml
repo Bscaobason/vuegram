@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Onboarding on a phone: one column that scrolls, fields first. The TV's layout is a wide two-column
+     screen (a big QR code with the instructions beside it); on a narrow phone that squeezes into a
+     column a word wide, so the TV screen is unreadable there. Here the API keys are typed first, the
+     phone number and code are the main flow, and the QR code is a small secondary option — this phone
+     can't scan a code shown on itself. One layout for every step; PhoneOnboardingFragment shows what
+     the current step needs. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/tv_background"
+    android:fillViewport="true"
+    tools:context=".presentation.phone.PhoneOnboardingFragment">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <ImageView
+            android:id="@+id/phone_onboarding_logo"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/vg_glyph" />
+
+        <com.vuegram.presentation.ui.EyebrowText
+            android:id="@+id/phone_onboarding_step"
+            style="@style/TvText.Eyebrow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" />
+
+        <TextView
+            android:id="@+id/phone_onboarding_title"
+            style="@style/TvText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textSize="@dimen/text_headline" />
+
+        <TextView
+            android:id="@+id/phone_onboarding_body"
+            style="@style/TvText.Sub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:lineSpacingExtra="4dp" />
+
+        <TextView
+            android:id="@+id/phone_onboarding_error"
+            style="@style/TvText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textColor="@color/tv_error"
+            android:textSize="@dimen/text_body"
+            android:visibility="gone" />
+
+        <!-- The card: a small QR code, or the fields (API keys, phone number, code, password). -->
+        <LinearLayout
+            android:id="@+id/phone_onboarding_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:background="@drawable/tv_card_bg"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <FrameLayout
+                android:id="@+id/phone_onboarding_qr_frame"
+                android:layout_width="180dp"
+                android:layout_height="180dp"
+                android:background="@drawable/tv_qr_card"
+                android:padding="12dp">
+
+                <ImageView
+                    android:id="@+id/phone_onboarding_qr"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@string/auth_qr_description" />
+
+                <ProgressBar
+                    android:id="@+id/phone_onboarding_qr_wait"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_gravity="center"
+                    android:indeterminateTint="#FF000000" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/phone_onboarding_qr_caption"
+                style="@style/TvText.Sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:lineSpacingExtra="4dp"
+                android:textAlignment="center"
+                android:textSize="@dimen/text_label" />
+
+            <EditText
+                android:id="@+id/phone_onboarding_field1"
+                style="@style/TvField"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:importantForAutofill="no"
+                android:imeOptions="actionNext"
+                android:inputType="text" />
+
+            <EditText
+                android:id="@+id/phone_onboarding_field2"
+                style="@style/TvField"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_marginTop="12dp"
+                android:importantForAutofill="no"
+                android:imeOptions="actionDone"
+                android:inputType="text" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/phone_onboarding_primary"
+            style="@style/TvButton"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="24dp" />
+
+        <Button
+            android:id="@+id/phone_onboarding_secondary"
+            style="@style/TvButton"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="12dp" />
+
+        <ProgressBar
+            android:id="@+id/phone_onboarding_progress"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="24dp"
+            android:indeterminateTint="@color/tv_text"
+            android:visibility="gone" />
+    </LinearLayout>
+</ScrollView>

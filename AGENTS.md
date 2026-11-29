@@ -17,6 +17,7 @@ Notes for coding agents working on VueGram TV. People should start with `README.
 | `.../data/stream/` | `TdStreamServer` (TDLib -> `http://127.0.0.1` with byte ranges) and its keep-alive service. |
 | `.../data/update/`, `.../presentation/update/` | The update check against GitHub releases (`Updates`), PackageInstaller (`Installer`) and their dialogs. |
 | `.../presentation/library`, `/chat`, `/settings` | The screens. `chat` shows a video grid or (Show messages) a message list, the photo viewer, and "Search all channels" results. |
+| `.../presentation/phone/` | The phone screens: `PhoneMainActivity` (the phone's launcher, bottom tabs), `PhoneLibraryFragment` (touch library, two panes when unfolded), `PhoneChatFragment` (touch video grid / message list), `PhoneDownloadsFragment` (the exported videos), `DownloadedFiles` (the MediaStore listing), `PhoneLayoutMode` (single / two panes / Flex Mode), `PhoneOnboardingFragment` (the phone's login screen). |
 | `.../presentation/ui/` | `FocusRing`/`FocusHighlight` (focus highlight), `GlowView`, `Backdrop` (the softened picture behind the top), `SkeletonView` (loading placeholders), `ExpandingSearch`, `ToggleSwitch`, `Motion` (the three animation speeds), `Images` (thumbnails and colours), `StatusText` (errors and the connection pill). Text sizes come from the six-step scale in `res/values/dimens.xml`. |
 | `app/src/main/java/org/drinkless/tdlib/` | TDLib's Java bindings. Never rename or move this package: the native `libtdjni.so` binds to these exact class names. |
 | `app/src/main/jniLibs/` | TDLib (with OpenSSL) built from source by `scripts/build-tdlib.sh` at a pinned commit; checksums in THIRD_PARTY_NOTICES.md. Never drop in a prebuilt `.so` from elsewhere. |
@@ -30,7 +31,7 @@ Notes for coding agents working on VueGram TV. People should start with `README.
 - **New behaviour is off by default** and turned on in Settings, like Show people and Show messages.
 - **Streams are not storage.** Whatever TdStreamServer downloads is deleted on return from the player, on the next
   video and once per process at start (`clearVideoCacheOnce`). Keep it that way. The one exception is an explicit
-  offline download (`VideoDownload`): it copies a finished file out of TDLib's cache to Downloads/VueGram, and only
+  offline download (`VideoDownload`): it copies a finished file out of TDLib's cache to Downloads/VueGram TV, and only
   that exported copy survives. Never keep a streamed video by skipping the delete.
 - **No bots or third-party servers** for playback, and no analytics or crash reporting services. The crash log stays
   on the TV. Nothing is backed up by Android (`allowBackup="false"`, `res/xml/data_extraction_rules.xml`): the TDLib
@@ -48,6 +49,51 @@ Notes for coding agents working on VueGram TV. People should start with `README.
 - **Updates stay verified.** An update is installed only when its SHA-256 matches the release's `.apk.sha256` and its
   signing certificate equals the installed app's. Don't loosen either check, and never commit the release key,
   `signing.properties` or anything from `dist/`. Releases are made with `scripts/release.sh` (see the README).
+
+## Phone UI
+
+One app, two interfaces, same package and signature: the TV keeps `MainActivity` (Leanback launcher only) and its
+remote-driven screens; a phone opens `PhoneMainActivity` (the plain launcher). Never put TV focus or D-pad handling in
+the phone screens, and never put touch-only behaviour in the TV screens — each activity owns its own.
+
+- **Routing.** `PhoneMainActivity` mirrors `MainActivity`'s Login flow (onboarding until Ready, then the library) and
+  has its own `playerLauncher` for mpv. Its content container deliberately keeps the id `main_browse_fragment`, so
+  `SettingsFragment`, `AboutFragment` and `PhotoViewerFragment` work there unchanged. `AppRestart` picks the activity
+  with `DeviceForm.isTelevision` (Leanback feature or TV uiMode): the launcher intent alone would open the phone's
+  entry on a TV.
+- **Foldables.** `phoneLayoutMode(smallestWidthDp, hinge)` is the one decision: under `DeviceForm.WIDE_SMALLEST_DP`
+  (600dp) smallest width is one column, 600dp and up is two panes, a half-opened horizontal hinge stacks the panes
+  (Flex Mode). The threshold lives in `DeviceForm` alone — it is also the number the two-pane layout
+  (`layout-sw600dp`) keys on — so the mode and the layout can never disagree. It takes the *smallest* width on
+  purpose: a folded phone turned sideways stays one column, as approved. The phone activity declares `configChanges`
+  for every fold-related change, so folding or unfolding never restarts it (and never stops the player, which is its
+  own activity with its own `configChanges`).
+  The library's *view* is re-inflated across the one-column/two-pane boundary to pick the right layout; the chats
+  and the open chat are kept in fields and shown again. `androidx.window` (`WindowInfoTracker`, `FoldingFeature`)
+  reports the hinge; without a folding feature the phone is flat and width decides. Keep the decision in the pure
+  function and its unit test — don't scatter width checks through the fragments.
+- **Reuse.** The phone screens reuse the data layer as-is (`LibraryRepository`, `WatchHistory`, `PinnedChats`,
+  `HiddenChats`, `VideoDownload`, `AppSettings`, `Login`), the adapters (`VideoCardAdapter`, `MessageFeedAdapter`),
+  the player (`PlayerActivity`, plus tap-to-toggle its overlay) and `SettingsFragment`. `OnboardingFragment` is
+  NOT reused — the phone has its own login screen, below. The TV's
+  focus machinery, hero backdrop and shelves stay in the TV screens; the phone pages with a scroll listener instead
+  of focus. The phone library skips the TV's folder tabs and per-channel rows: one list, pinned first.
+- **Downloads tab.** `DownloadedFiles` lists the exported videos from MediaStore (`Download/VueGram TV`, newest
+  first); below Android 10 it lists the app's own Downloads folder and shares files through the `FileProvider`. Tap
+  plays with the phone's video player, long press deletes the exported file. A download still running is not listed
+  yet — its title and progress show in the note above the list (from `VideoDownload.current`, polled twice a second),
+  and it appears when it finishes. A chat recreated mid-download re-attaches its progress dialog the same way the TV
+  chat does (`reattachDownload`).
+- **Onboarding on the phone.** `PhoneOnboardingFragment` is a new login screen for the phone, not the TV's
+  `OnboardingFragment` reused: the TV's layout is a wide two-column screen (a big QR code with the instructions
+  beside it), which squeezes into a column a word wide on a narrow phone. The phone's is one column that scrolls
+  (`fragment_phone_onboarding.xml`, full-width fields and buttons, `adjustResize` on the activity so the keyboard
+  never covers the fields): the API keys are typed first, the phone number and code are the main flow, and the QR
+  code is a small (180dp) secondary option — this phone can't scan a code shown on itself, it needs Telegram on a
+  second device. The login state machine is the same (`Login.state`, same error texts); `Login.preferPhoneLogin()`
+  remembers the phone-first choice before TDLib asks, so the QR code never shows unasked. The TV's onboarding is
+  untouched, including its KeyDrop page. What the viewer typed mid-sign-in survives a restore the same way the TV's
+  does (`shouldDropSavedState` in `PhoneMainActivity`).
 
 ## Checking a change
 

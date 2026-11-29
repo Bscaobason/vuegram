@@ -212,6 +212,14 @@ class PlayerActivity : FragmentActivity() {
         startPlayer(startAtMs, softwareFirst = false)
         prefetchNext()
         setUpControls()
+        // A phone has no remote: tapping the picture shows or hides the controls, as in any phone
+        // player. The overlay covers the picture while it shows, so its own taps hide it; hidden,
+        // taps reach the picture and bring the controls back. The buttons keep their own taps.
+        playerView.setOnClickListener { showOverlay() }
+        overlay.setOnClickListener {
+            handler.removeCallbacks(hideOverlay)
+            overlay.visibility = View.GONE
+        }
 
         handler.post(tick)
         handler.postDelayed(checkpoint, CHECKPOINT_MS)

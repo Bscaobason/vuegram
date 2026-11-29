@@ -51,10 +51,41 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
-                <category android:name="android.intent.category.LAUNCHER" />
+                <!-- The TV's launcher only: a phone opens PhoneMainActivity instead, so it never
+                     lands on the remote-driven screens. -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- VueGram on a phone: the same app, with a touch interface that folds and unfolds.
+             No orientation lock, and every fold-related change is handled, so folding or unfolding
+             never restarts it (and never stops the player). The keyboard shrinks the screen instead
+             of covering the login fields. -->
+        <activity
+            android:name=".presentation.phone.PhoneMainActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Sharing a downloaded video with the phone's video player (Android 9 and older, where the
+             export lives outside MediaStore). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- The built-in player; only VueGram itself opens it. -->
         <activity

@@ -4,10 +4,10 @@
 
 <br>
 
-**An open-source Android TV and Google TV app for the Telegram groups and channels you follow.**<br>
-Their videos on the big screen, streamed straight from Telegram. *Say it "view-gram".*
+**An open-source Android TV, Google TV and phone app for the Telegram groups and channels you follow.**<br>
+Their videos on the big screen — or on a foldable phone — streamed straight from Telegram. *Say it "view-gram".*
 
-**VueGram TV** is a personal build based on VueGram 0.2.0, with faster streaming, offline downloads, and Vietnamese.
+**VueGram TV** is a personal build based on VueGram 0.2.0, with faster streaming, offline downloads, Vietnamese, and a phone interface for foldables.
 
 [![Android TV and Google TV, Android 6.0 or newer](https://img.shields.io/badge/Android%20TV%20%26%20Google%20TV-Android%206.0%2B-7c3aed?style=flat-square)](https://docs.vuegram.com/guide/getting-started)
 [![Latest release](https://img.shields.io/github/v/release/Bscaobason/vuegram?style=flat-square&color=7c3aed&label=release)](https://github.com/Bscaobason/vuegram/releases/latest)
@@ -42,7 +42,13 @@ VueGram keeps itself up to date from then on. Step by step: [Getting started](ht
 - **Picks up where you left off:** your place in every video, what you've watched and what you've hidden.
 - **Faster streaming (off by default):** Settings › Faster streaming grows the player buffer and warms up the next
   video while the current one plays. Hold OK on a video and choose **Download for offline viewing** to save a copy
-  to Downloads/VueGram on the TV.
+  to Downloads/VueGram TV.
+- **On a phone (1.1.0):** the same app and signature, with a touch interface and bottom tabs (Library, Downloads,
+  Settings). Folded it is one column; unfolded — a foldable like the Honor Magic V3 — it is two panes, the chat list
+  and the open chat side by side; half-opened it stacks them on the hinge (Flex Mode). Signing in is its own phone
+  screen: type the API keys, then the phone number and login code (the QR code is a small secondary option). The
+  Downloads tab lists the
+  videos saved to Downloads/VueGram TV: tap to play, long press to delete. The TV keeps its remote-driven screens.
 - **English and Vietnamese.**
 - **Private by design:** no accounts, servers, ads or analytics. Your Telegram data goes between your TV and
   Telegram, and nowhere else. The one other request is the update check, to GitHub.
