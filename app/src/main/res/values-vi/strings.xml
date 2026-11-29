@@ -21,6 +21,9 @@
     <string name="phone_tab_library">Thư viện</string>
     <string name="phone_tab_downloads">Đã tải</string>
     <string name="phone_no_chat_selected">Chọn một kênh để xem video</string>
+    <string name="phone_onboarding_welcome_body">Các kênh và nhóm Telegram của bạn, trên điện thoại. Cài đặt mất khoảng hai phút: API keys Telegram của bạn, rồi số điện thoại và mã đăng nhập.</string>
+    <string name="phone_onboarding_keys_body">VueGram kết nối Telegram bằng API ID và hash của riêng bạn. Miễn phí: trên my.telegram.org, đăng nhập bằng số điện thoại, mở API development tools và tạo một app (tên gì cũng được). Rồi nhập hai giá trị bên dưới.</string>
+    <string name="phone_onboarding_qr_body">Mở Telegram trên một thiết bị khác, vào Cài đặt › Thiết bị, bấm Thêm thiết bị rồi hướng camera vào mã này. Bạn cần Telegram trên thiết bị thứ hai — điện thoại này không quét được mã hiện trên chính nó.</string>
     <string name="kind_channel">Kênh</string>
     <string name="kind_group">Nhóm</string>
     <string name="chat_empty">Không có video trong đoạn chat này</string>

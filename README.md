@@ -45,7 +45,9 @@ VueGram keeps itself up to date from then on. Step by step: [Getting started](ht
   to Downloads/VueGram TV.
 - **On a phone (1.1.0):** the same app and signature, with a touch interface and bottom tabs (Library, Downloads,
   Settings). Folded it is one column; unfolded — a foldable like the Honor Magic V3 — it is two panes, the chat list
-  and the open chat side by side; half-opened it stacks them on the hinge (Flex Mode). The Downloads tab lists the
+  and the open chat side by side; half-opened it stacks them on the hinge (Flex Mode). Signing in is its own phone
+  screen: type the API keys, then the phone number and login code (the QR code is a small secondary option). The
+  Downloads tab lists the
   videos saved to Downloads/VueGram TV: tap to play, long press to delete. The TV keeps its remote-driven screens.
 - **English and Vietnamese.**
 - **Private by design:** no accounts, servers, ads or analytics. Your Telegram data goes between your TV and

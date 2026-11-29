@@ -23,6 +23,9 @@
     <string name="phone_tab_library">Library</string>
     <string name="phone_tab_downloads">Downloads</string>
     <string name="phone_no_chat_selected">Choose a chat to see its videos</string>
+    <string name="phone_onboarding_welcome_body">Your Telegram channels and groups, on your phone. Setting up takes about two minutes: your Telegram API keys, then your phone number and a login code.</string>
+    <string name="phone_onboarding_keys_body">VueGram connects to Telegram with your own API ID and hash. They\'re free: on my.telegram.org, log in with your phone number, open API development tools and create an app (any name will do). Then type the two values below.</string>
+    <string name="phone_onboarding_qr_body">Open Telegram on another device, go to Settings › Devices, tap Add Device and point its camera at this code. You need Telegram on a second device — this phone can\'t scan a code shown on itself.</string>
     <string name="kind_channel">Channel</string>
     <string name="kind_group">Group</string>
     <string name="chat_empty">No videos in this chat</string>

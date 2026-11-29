@@ -17,7 +17,7 @@ Notes for coding agents working on VueGram TV. People should start with `README.
 | `.../data/stream/` | `TdStreamServer` (TDLib -> `http://127.0.0.1` with byte ranges) and its keep-alive service. |
 | `.../data/update/`, `.../presentation/update/` | The update check against GitHub releases (`Updates`), PackageInstaller (`Installer`) and their dialogs. |
 | `.../presentation/library`, `/chat`, `/settings` | The screens. `chat` shows a video grid or (Show messages) a message list, the photo viewer, and "Search all channels" results. |
-| `.../presentation/phone/` | The phone screens: `PhoneMainActivity` (the phone's launcher, bottom tabs), `PhoneLibraryFragment` (touch library, two panes when unfolded), `PhoneChatFragment` (touch video grid / message list), `PhoneDownloadsFragment` (the exported videos), `DownloadedFiles` (the MediaStore listing), `PhoneLayoutMode` (single / two panes / Flex Mode). |
+| `.../presentation/phone/` | The phone screens: `PhoneMainActivity` (the phone's launcher, bottom tabs), `PhoneLibraryFragment` (touch library, two panes when unfolded), `PhoneChatFragment` (touch video grid / message list), `PhoneDownloadsFragment` (the exported videos), `DownloadedFiles` (the MediaStore listing), `PhoneLayoutMode` (single / two panes / Flex Mode), `PhoneOnboardingFragment` (the phone's login screen). |
 | `.../presentation/ui/` | `FocusRing`/`FocusHighlight` (focus highlight), `GlowView`, `Backdrop` (the softened picture behind the top), `SkeletonView` (loading placeholders), `ExpandingSearch`, `ToggleSwitch`, `Motion` (the three animation speeds), `Images` (thumbnails and colours), `StatusText` (errors and the connection pill). Text sizes come from the six-step scale in `res/values/dimens.xml`. |
 | `app/src/main/java/org/drinkless/tdlib/` | TDLib's Java bindings. Never rename or move this package: the native `libtdjni.so` binds to these exact class names. |
 | `app/src/main/jniLibs/` | TDLib (with OpenSSL) built from source by `scripts/build-tdlib.sh` at a pinned commit; checksums in THIRD_PARTY_NOTICES.md. Never drop in a prebuilt `.so` from elsewhere. |
@@ -74,7 +74,8 @@ the phone screens, and never put touch-only behaviour in the TV screens — each
   function and its unit test — don't scatter width checks through the fragments.
 - **Reuse.** The phone screens reuse the data layer as-is (`LibraryRepository`, `WatchHistory`, `PinnedChats`,
   `HiddenChats`, `VideoDownload`, `AppSettings`, `Login`), the adapters (`VideoCardAdapter`, `MessageFeedAdapter`),
-  the player (`PlayerActivity`, plus tap-to-toggle its overlay), `SettingsFragment` and `OnboardingFragment`. The TV's
+  the player (`PlayerActivity`, plus tap-to-toggle its overlay) and `SettingsFragment`. `OnboardingFragment` is
+  NOT reused — the phone has its own login screen, below. The TV's
   focus machinery, hero backdrop and shelves stay in the TV screens; the phone pages with a scroll listener instead
   of focus. The phone library skips the TV's folder tabs and per-channel rows: one list, pinned first.
 - **Downloads tab.** `DownloadedFiles` lists the exported videos from MediaStore (`Download/VueGram TV`, newest
@@ -83,6 +84,16 @@ the phone screens, and never put touch-only behaviour in the TV screens — each
   yet — its title and progress show in the note above the list (from `VideoDownload.current`, polled twice a second),
   and it appears when it finishes. A chat recreated mid-download re-attaches its progress dialog the same way the TV
   chat does (`reattachDownload`).
+- **Onboarding on the phone.** `PhoneOnboardingFragment` is a new login screen for the phone, not the TV's
+  `OnboardingFragment` reused: the TV's layout is a wide two-column screen (a big QR code with the instructions
+  beside it), which squeezes into a column a word wide on a narrow phone. The phone's is one column that scrolls
+  (`fragment_phone_onboarding.xml`, full-width fields and buttons, `adjustResize` on the activity so the keyboard
+  never covers the fields): the API keys are typed first, the phone number and code are the main flow, and the QR
+  code is a small (180dp) secondary option — this phone can't scan a code shown on itself, it needs Telegram on a
+  second device. The login state machine is the same (`Login.state`, same error texts); `Login.preferPhoneLogin()`
+  remembers the phone-first choice before TDLib asks, so the QR code never shows unasked. The TV's onboarding is
+  untouched, including its KeyDrop page. What the viewer typed mid-sign-in survives a restore the same way the TV's
+  does (`shouldDropSavedState` in `PhoneMainActivity`).
 
 ## Checking a change
 
