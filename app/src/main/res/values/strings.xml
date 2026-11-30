@@ -83,13 +83,14 @@
     <string name="downloads_deleted">Deleted</string>
     <string name="menu_delete_download">Delete downloaded copy</string>
     <string name="player_seek_label">%1$s  ·  %2$s</string>
-    <string name="player_cannot_play">This video\'s format cannot be played here, and mpv is not installed.</string>
+    <string name="player_cannot_play">This video\'s format cannot be played here, and neither mpv nor VLC is installed.</string>
     <string name="player_local_cannot_play">This downloaded file cannot be played.</string>
     <string name="player_stream_error_title">The video stopped loading</string>
     <string name="close_player">Close</string>
     <string name="player_opening_mpv">Opening this video in mpv…</string>
+    <string name="player_opening_vlc">Opening this video in VLC…</string>
     <string name="no_mpv">mpv is not installed: playing it here instead</string>
-    <string name="player_4k_no_mpv">4K video: install mpv for smooth playback</string>
+    <string name="player_4k_no_external">4K video: install mpv or VLC for smooth playback</string>
     <string name="menu_remove">Remove from Continue watching</string>
     <string name="menu_cancel">Cancel</string>
 

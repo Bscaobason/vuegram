@@ -3,7 +3,7 @@ package com.vuegram.presentation.player
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 4K goes to mpv when installed, else to software decoders first, on phone and TV alike; nothing else changes. */
+/** 4K goes to mpv when installed, else VLC, else software decoders first, on phone and TV alike; nothing else changes. */
 class PlayRouteTest {
     @Test
     fun fourKWithMpvOpensMpv() {
@@ -11,10 +11,20 @@ class PlayRouteTest {
     }
 
     @Test
-    fun fourKWithoutMpvStartsSoftwareFirst() {
+    fun fourKWithMpvAndVlcPrefersMpv() {
+        assertEquals(Player.PlayRoute.Mpv, Player.routeFor(2160, mpvInstalled = true, vlcInstalled = true))
+    }
+
+    @Test
+    fun fourKWithVlcOnlyOpensVlc() {
+        assertEquals(Player.PlayRoute.Vlc, Player.routeFor(2160, mpvInstalled = false, vlcInstalled = true))
+    }
+
+    @Test
+    fun fourKWithoutEitherStartsSoftwareFirst() {
         assertEquals(
             Player.PlayRoute.BuiltInSoftwareFirst,
-            Player.routeFor(3840, mpvInstalled = false)
+            Player.routeFor(3840, mpvInstalled = false, vlcInstalled = false)
         )
     }
 
@@ -27,6 +37,7 @@ class PlayRouteTest {
     fun hdVideoStaysBuiltIn() {
         assertEquals(Player.PlayRoute.BuiltIn, Player.routeFor(1080, mpvInstalled = true))
         assertEquals(Player.PlayRoute.BuiltIn, Player.routeFor(1080, mpvInstalled = false))
+        assertEquals(Player.PlayRoute.BuiltIn, Player.routeFor(1080, mpvInstalled = false, vlcInstalled = true))
     }
 
     @Test
@@ -47,6 +58,15 @@ class PlayRouteTest {
         assertEquals(
             Player.PlayRoute.BuiltInSoftwareFirst,
             Player.routeFor(399, mpvInstalled = false, title)
+        )
+    }
+
+    @Test
+    fun fourKTitleWithVlcOnlyOpensVlc() {
+        val title = "A_Record_Of_A_Mortals_Journey_To_Immortality_4K_10Bit_HDR_202_TMPĐ_kimngonx5.mkv_420080"
+        assertEquals(
+            Player.PlayRoute.Vlc,
+            Player.routeFor(399, mpvInstalled = false, title, vlcInstalled = true)
         )
     }
 
