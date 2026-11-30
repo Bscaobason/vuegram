@@ -9,7 +9,7 @@ on:
 
 permissions:
   contents: read
-actions: write
+  actions: write
 
 concurrency:
   group: ci-${{ github.ref }}
