@@ -8,6 +8,7 @@ import com.vuegram.BuildConfig
 import com.vuegram.core.AppLanguage
 import com.vuegram.core.Texts
 import com.vuegram.data.diagnostics.CrashLog
+import com.vuegram.data.diagnostics.EventLog
 import com.vuegram.data.history.WatchHistory
 import com.vuegram.data.library.ChatOrder
 import com.vuegram.data.library.Folders
@@ -33,6 +34,7 @@ class VueGramApp : Application() {
         Texts.init(this)
         CrashLog.install(this)
         StreamDiagnostics.install(this)
+        EventLog.install(this)
         if (BuildConfig.DEBUG) {
             // Debug builds flag disk and network work on the main thread, and leaked resources, in logcat.
             StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build())

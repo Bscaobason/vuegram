@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import com.vuegram.R
+import com.vuegram.data.diagnostics.EventLog
 import com.vuegram.data.history.WatchHistory
 import com.vuegram.data.stream.StreamDiagnostics
 import com.vuegram.data.stream.TdStreamServer
@@ -44,8 +45,17 @@ object Player {
     ) {
         // OK pressed twice before the player shows (slow TVs): one player, or the second loses the saved position.
         val now = SystemClock.elapsedRealtime()
-        if (now - lastPlayAt < DOUBLE_PRESS_MS) return
+        if (now - lastPlayAt < DOUBLE_PRESS_MS) {
+            // A swallowed tap used to vanish without a trace; it is on record now, so a video
+            // that "does nothing" when tapped can be told apart from one the player rejected.
+            val line = "play tap ignored (double-press, ${now - lastPlayAt}ms after previous); " +
+                "file=${item.fileId}; chatId=${item.chatId}, messageId=${item.messageId}"
+            StreamDiagnostics.record(line)
+            EventLog.event(line)
+            return
+        }
         lastPlayAt = now
+        EventLog.event("play tap; file=${item.fileId}; chatId=${item.chatId}, messageId=${item.messageId}; useMpv=$useMpv")
         val (url, resumeMs) = startStream(context, item, chatTitle, fromStart) ?: return
         try {
             if (!useMpv) {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import com.vuegram.core.tdlib.client.TdLibClient
+import com.vuegram.data.diagnostics.EventLog
 import com.vuegram.data.settings.AppSettings
 import org.drinkless.tdlib.TdApi
 import java.io.BufferedOutputStream
@@ -132,6 +133,13 @@ object TdStreamServer {
         // instead of before it. The probe must never be able to break playback again, so a
         // failure of any kind is recorded as a probe failure, never thrown.
         val port = socket.localPort
+        // The attempt itself, on record before anything can fail silently: which file, and whether
+        // Telegram was connected when it started. A player that closes without ever playing used
+        // to leave a log that did not even say which video was tapped.
+        StreamDiagnostics.record(
+            "stream started file=$fileId; TDLib=${TdLibClient.connection}; fastStreaming=${AppSettings.fastStreaming}"
+        )
+        EventLog.event("stream started file=$fileId; TDLib=${TdLibClient.connection}; fastStreaming=${AppSettings.fastStreaming}")
         // A trace that start() ran, written before the async probe: if the app dies in the moments
         // after start(), the log still shows the stream was started and the probe never answered.
         StreamDiagnostics.recordProbe("port=$port probe=pending")
@@ -306,6 +314,10 @@ object TdStreamServer {
     }
 
     private fun handle(socket: Socket, headersRead: () -> Unit) {
+        // When this request arrived: the first body byte waits on Telegram (connection, GetFile,
+        // the first download), so the latency the player feels is measured from here, not from
+        // the serving loop below.
+        val requestStartMs = SystemClock.elapsedRealtime()
         val input = socket.getInputStream()
         val requestLine = readLine(input) ?: return
         // A request for anything but this stream ends here, before its headers.
@@ -380,6 +392,11 @@ object TdStreamServer {
             return
         }
 
+        // What the player actually got on this connection, for Send log: how long the first body
+        // byte took, and how many bytes followed. Headers with no body bytes at all are the player
+        // buffering forever with nothing to play — a close that leaves no player error.
+        var bytesServed = 0L
+        var firstByteMs: Long? = null
         var pos = start
         var first = true
         try {
@@ -387,8 +404,10 @@ object TdStreamServer {
                 val want = if (first) FIRST_CHUNK else CHUNK
                 val data = readPart(fileId, pos, minOf(want, end - pos + 1))
                 if (data.isEmpty()) break
+                if (firstByteMs == null) firstByteMs = SystemClock.elapsedRealtime() - requestStartMs
                 out.write(data)
                 pos += data.size
+                bytesServed += data.size
                 first = false
             }
             out.flush()
@@ -396,6 +415,14 @@ object TdStreamServer {
             // The player closed this connection, usually to seek; it opens a new one at the new position.
             Log.d(TAG, "stream $fileId stopped at $pos: ${e.message}")
         }
+        val livedMs = SystemClock.elapsedRealtime() - requestStartMs
+        EventLog.event(
+            if (bytesServed == 0L) {
+                "stream file=$fileId range=$start-$end served=0B after headers (no body bytes); lived=${livedMs}ms"
+            } else {
+                "stream file=$fileId range=$start-$end served=${bytesServed}B firstByte=${firstByteMs}ms lived=${livedMs}ms"
+            }
+        )
     }
 
     /**

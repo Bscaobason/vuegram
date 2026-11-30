@@ -20,4 +20,31 @@ class LogShareTest {
         assertTrue(name.endsWith(".txt"))
         assertTrue(name.none { it == ' ' || it == ':' })
     }
+
+    @Test
+    fun realLogcatLinesPassThrough() {
+        val dump = "--------- beginning of main\n" +
+            "11-30 09:48:19.123  1234  1234 D VueGram : player started\n" +
+            "11-30 09:48:20.456  1234  1234 W VueGram : something\n"
+        assertEquals(dump, LogShare.sanitizeLogcat(dump))
+    }
+
+    @Test
+    fun unreadableDumpSaysSoInsteadOfLookingLikeContent() {
+        // What this Honor phone returns: one "(HKS)<hex>" line, no readable lines at all.
+        val dump = "--------- beginning of (HKS)54065296E7DD4B778B857C10B377EB5(HKE)"
+        assertEquals("(no readable log lines on this device)", LogShare.sanitizeLogcat(dump))
+    }
+
+    @Test
+    fun blankDumpSaysTheBufferIsEmpty() {
+        assertEquals("(no log lines from this app in the log buffer)", LogShare.sanitizeLogcat("   \n"))
+    }
+
+    @Test
+    fun oneReadableLineAmongJunkPassesThrough() {
+        val dump = "--------- beginning of (HKS)54065296E7DD4B778B857C10B377EB5(HKE)\n" +
+            "11-30 09:48:19.123  1234  1234 D VueGram : player started\n"
+        assertEquals(dump, LogShare.sanitizeLogcat(dump))
+    }
 }
