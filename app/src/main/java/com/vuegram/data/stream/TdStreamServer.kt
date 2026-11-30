@@ -102,6 +102,29 @@ object TdStreamServer {
 
     @Volatile private var currentFileId = 0
     @Volatile private var currentToken = ""
+    /** The Content-Type of the stream playing, from [mimeFor]; the player picks its extractor from it. */
+    @Volatile private var currentMimeType = "video/mp4"
+
+    /** Content-Type by container extension, for [mimeFor]. */
+    private val STREAM_MIME = mapOf(
+        "mkv" to "video/x-matroska",
+        "mp4" to "video/mp4",
+        "m4v" to "video/mp4",
+        "webm" to "video/webm",
+        "mov" to "video/quicktime",
+        "avi" to "video/x-msvideo"
+    )
+
+    /**
+     * The Content-Type for a streamed file, from its name: ExoPlayer picks its extractor from it, so an MKV
+     * served as video/mp4 cannot be parsed. The name is the display title, which may carry a suffix after the
+     * extension ("…mkv_420080…"), so the extension is searched for, not assumed to end the string; anything
+     * without a known extension is served as MP4, as before.
+     */
+    fun mimeFor(name: String): String {
+        val extensions = Regex("(?i)\\.([a-z0-9]+)").findAll(name).map { it.groupValues[1].lowercase() }
+        return extensions.lastOrNull { it in STREAM_MIME }?.let { STREAM_MIME.getValue(it) } ?: "video/mp4"
+    }
 
     /** Where the player has got to in the video playing (end of the last part served). */
     @Volatile private var lastServedOffset = 0L
@@ -109,9 +132,10 @@ object TdStreamServer {
     @Volatile private var storageDir: File? = null
 
     /** Returns the URL the player opens for [fileId]; the previous video's file is deleted first.
-     * [height] is the video's height in pixels (0 when unknown), recorded with the stream start. */
+     * [height] is the video's height in pixels (0 when unknown), recorded with the stream start.
+     * [mimeType] is the stream's Content-Type, from [mimeFor]. */
     @Synchronized
-    fun start(context: Context, fileId: Int, height: Int = 0): String {
+    fun start(context: Context, fileId: Int, height: Int = 0, mimeType: String = "video/mp4"): String {
         val socket = server ?: ServerSocket(0, 8, InetAddress.getByName("127.0.0.1")).also {
             server = it
             thread(name = "td-stream-accept", isDaemon = true) { acceptLoop(it) }
@@ -120,6 +144,7 @@ object TdStreamServer {
         if (previous != 0 && previous != fileId) deleteFile(previous)
         currentFileId = fileId
         currentToken = UUID.randomUUID().toString()
+        currentMimeType = mimeType
         lastServedOffset = 0L
         storageDir = context.filesDir
         // The player connects to this socket over plain HTTP. If the device itself blocks the
@@ -324,18 +349,23 @@ object TdStreamServer {
         // A request for anything but this stream ends here, before its headers.
         if (!requestLine.startsWith("GET /stream/") && !requestLine.startsWith("HEAD /stream/")) return
         var range: String? = null
+        var userAgent: String? = null
         var lines = 0
         while (true) {
             val header = readLine(input) ?: return
             if (header.isEmpty()) break
             if (++lines > MAX_HEADER_LINES) return
             if (header.startsWith("Range:", ignoreCase = true)) range = header.substringAfter(':').trim()
+            if (header.startsWith("User-Agent:", ignoreCase = true)) userAgent = header.substringAfter(':').trim()
         }
         headersRead()
         val parts = requestLine.split(' ')
         val method = parts.getOrNull(0).orEmpty()
         val token = parts.getOrNull(1).orEmpty().removePrefix("/stream/")
         val out = BufferedOutputStream(socket.getOutputStream(), 64 * 1024)
+        // One line per request in the event log, so Send log shows which player asked and what it got.
+        val ua = userAgent?.takeIf { it.isNotBlank() } ?: "-"
+        val elapsedMs: () -> Long = { SystemClock.elapsedRealtime() - requestStartMs }
 
         val fileId = currentFileId
         // Constant-time comparison: another app on the TV must not be able to guess the token byte by byte.
@@ -343,6 +373,7 @@ object TdStreamServer {
         if (fileId == 0 || !tokenOk || (method != "GET" && method != "HEAD")) {
             out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
             out.flush()
+            EventLog.event("stream file=$fileId status=404 ua=$ua; lived=${elapsedMs()}ms")
             return
         }
         // Telegram unreachable: wait a moment for TDLib to reconnect, then fail fast (503) instead of stalling
@@ -351,6 +382,7 @@ object TdStreamServer {
             StreamDiagnostics.record("TdStreamServer 503: Telegram not connected (TDLib=${TdLibClient.connection}) after ${CONNECTION_WAIT_MS}ms")
             out.write("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
             out.flush()
+            EventLog.event("stream file=$fileId status=503 ua=$ua; lived=${elapsedMs()}ms")
             return
         }
         val file = call(TdApi.GetFile(fileId), 30) as? TdApi.File
@@ -359,6 +391,7 @@ object TdStreamServer {
             StreamDiagnostics.record("TdStreamServer 500: no size for file $fileId")
             out.write("HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
             out.flush()
+            EventLog.event("stream file=$fileId status=500 ua=$ua; lived=${elapsedMs()}ms")
             return
         }
 
@@ -377,12 +410,14 @@ object TdStreamServer {
         if (start >= size || start > end) {
             out.write("HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */$size\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
             out.flush()
+            EventLog.event("stream file=$fileId range=$start-$end status=416 ua=$ua; lived=${elapsedMs()}ms")
             return
         }
 
+        val status = if (range != null) 206 else 200
         val header = StringBuilder()
         header.append(if (range != null) "HTTP/1.1 206 Partial Content\r\n" else "HTTP/1.1 200 OK\r\n")
-        header.append("Content-Type: video/mp4\r\n")
+        header.append("Content-Type: $currentMimeType\r\n")
         header.append("Accept-Ranges: bytes\r\n")
         header.append("Content-Length: ${end - start + 1}\r\n")
         if (range != null) header.append("Content-Range: bytes $start-$end/$size\r\n")
@@ -390,6 +425,7 @@ object TdStreamServer {
         out.write(header.toString().toByteArray())
         if (method == "HEAD") {
             out.flush()
+            EventLog.event("stream file=$fileId range=$start-$end served=0B (HEAD); status=$status ua=$ua; lived=${elapsedMs()}ms")
             return
         }
 
@@ -419,9 +455,9 @@ object TdStreamServer {
         val livedMs = SystemClock.elapsedRealtime() - requestStartMs
         EventLog.event(
             if (bytesServed == 0L) {
-                "stream file=$fileId range=$start-$end served=0B after headers (no body bytes); lived=${livedMs}ms"
+                "stream file=$fileId range=$start-$end served=0B after headers (no body bytes); status=$status ua=$ua; lived=${livedMs}ms"
             } else {
-                "stream file=$fileId range=$start-$end served=${bytesServed}B firstByte=${firstByteMs}ms lived=${livedMs}ms"
+                "stream file=$fileId range=$start-$end served=${bytesServed}B firstByte=${firstByteMs}ms status=$status ua=$ua; lived=${livedMs}ms"
             }
         )
     }

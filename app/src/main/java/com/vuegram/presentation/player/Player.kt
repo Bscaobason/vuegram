@@ -37,6 +37,16 @@ object Player {
     /** 4K or taller: the height at which a video counts as 4K for routing. */
     const val UHD_MIN_HEIGHT = 2160
 
+    /** A 4K marker in a title or filename, as its own token: 2160, 4K or 3840 — so "14k" does not count. */
+    private val UHD_TITLE = Regex("(?i)(?:^|[^a-z0-9])(3840x2160|2160p?|4k|3840)(?:[^a-z0-9]|$)")
+
+    /**
+     * True when a video is 4K: from its height, or from a 4K marker in its title. TDLib reports the wrong
+     * height for some 4K files (399 for a 2160p MKV), so the height alone cannot be trusted.
+     */
+    fun isUhd(title: String, videoHeight: Int): Boolean =
+        videoHeight >= UHD_MIN_HEIGHT || UHD_TITLE.containsMatchIn(title)
+
     /** Where a video opens. */
     enum class PlayRoute {
         /** The built-in player, hardware decoders first. */
@@ -48,13 +58,13 @@ object Player {
     }
 
     /**
-     * Which player opens a video [videoHeight] pixels tall. A 4K video goes to mpv when it is installed,
-     * else to the built-in player with software decoders first — the hardware decoders die on 4K before
-     * any error callback, so no retry can save it. Anything else plays in the built-in player as before.
+     * Which player opens a video [videoHeight] pixels tall, titled [title]. A 4K video goes to mpv when it is
+     * installed, else to the built-in player with software decoders first — the hardware decoders die on 4K
+     * before any error callback, so no retry can save it. Anything else plays in the built-in player as before.
      */
-    fun routeFor(videoHeight: Int, mpvInstalled: Boolean): PlayRoute =
+    fun routeFor(videoHeight: Int, mpvInstalled: Boolean, title: String = ""): PlayRoute =
         when {
-            videoHeight < UHD_MIN_HEIGHT -> PlayRoute.BuiltIn
+            !isUhd(title, videoHeight) -> PlayRoute.BuiltIn
             mpvInstalled -> PlayRoute.Mpv
             else -> PlayRoute.BuiltInSoftwareFirst
         }
@@ -87,7 +97,7 @@ object Player {
         lastPlayAt = now
         val height = item.videoHeight
         EventLog.event("play tap; file=${item.fileId}; chatId=${item.chatId}, messageId=${item.messageId}; useMpv=$useMpv; height=$height")
-        val route = routeFor(height, hasMpv(context))
+        val route = routeFor(height, hasMpv(context), item.title)
         val (url, resumeMs) = startStream(context, item, chatTitle, fromStart, height) ?: return
         try {
             val openInMpv = useMpv || route == PlayRoute.Mpv
@@ -105,7 +115,7 @@ object Player {
                 Toast.makeText(context, R.string.no_mpv, Toast.LENGTH_LONG).show()
             }
             val softwareFirst = route == PlayRoute.BuiltInSoftwareFirst ||
-                (openInMpv && height >= UHD_MIN_HEIGHT)
+                (openInMpv && isUhd(item.title, height))
             if (softwareFirst) {
                 EventLog.event("4K video, no mpv: software decoders first; file=${item.fileId}; height=$height")
                 Toast.makeText(context, R.string.player_4k_no_mpv, Toast.LENGTH_LONG).show()
@@ -136,7 +146,7 @@ object Player {
             StreamDiagnostics.record("no file for this video (chatId=${item.chatId}, messageId=${item.messageId})")
             return null
         }
-        val url = TdStreamServer.start(context, fileId, height)
+        val url = TdStreamServer.start(context, fileId, height, TdStreamServer.mimeFor(item.title))
         val resumeMs = if (fromStart) 0L else WatchHistory.resumePositionMs(item.chatId, item.messageId)
         WatchHistory.setPending(item.chatId, item.messageId, item.title, chatTitle, item.durationSeconds * 1000L)
         if (resumeMs > 0) {

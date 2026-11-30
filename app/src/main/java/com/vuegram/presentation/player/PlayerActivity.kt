@@ -13,6 +13,7 @@ import android.os.SystemClock
 import android.text.BidiFormatter
 import android.util.Log
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -47,6 +48,7 @@ import androidx.media3.ui.SubtitleView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.vuegram.R
+import com.vuegram.app.DeviceForm
 import com.vuegram.core.AppLanguage
 import com.vuegram.core.tdlib.client.TdLibClient
 import com.vuegram.data.diagnostics.EventLog
@@ -70,7 +72,8 @@ import java.util.Locale
  * keeps adding, the jump happens when the key is let go, a bubble over the bar shows where); 1-9 jump to 10-90 % and 0
  * to the start; up shows the overlay. Down moves into the row of buttons (previous, back 10 s, play/pause, forward 30 s,
  * next, subtitles, audio, quality, speed, sleep timer), and Down again into the channel's next videos; Up or Back comes
- * back out. Menu or Captions open the options directly; Back from the bar leaves.
+ * back out. Menu or Captions open the options directly; Back from the bar leaves. On a phone the progress bar itself
+ * drags to scrub: touch it and slide, the bubble shows where, letting go seeks there.
  *
  * Subtitle files the channel posted next to the video (.srt, .vtt, .ass) are added as subtitle tracks and shown. When
  * Telegram keeps smaller copies of a video, Quality switches between them and the original.
@@ -255,6 +258,7 @@ class PlayerActivity : FragmentActivity() {
         startPlayer(startAtMs, softwareFirst = initialSoftwareFirst)
         prefetchNext()
         setUpControls()
+        setUpScrub()
         // A phone has no remote: tapping the picture shows or hides the controls, as in any phone
         // player. The overlay covers the picture while it shows, so its own taps hide it; hidden,
         // taps reach the picture and bring the controls back. The buttons keep their own taps.
@@ -1084,6 +1088,32 @@ class PlayerActivity : FragmentActivity() {
         val length = player.duration.takeIf { it > 0 } ?: return
         val from = seekTarget ?: player.currentPosition
         seekTo((from + deltaMs).coerceIn(0L, (length - 1_000).coerceAtLeast(0)))
+    }
+
+    /**
+     * A phone drags the progress bar to scrub (TV keeps Left/Right): touch the track, the bubble shows where the
+     * drag lands, letting go seeks there at once. The touch is consumed, so a tap on the bar scrubs instead of
+     * hiding the overlay; the bar never takes D-pad focus, so the TV is untouched.
+     */
+    private fun setUpScrub() {
+        if (DeviceForm.isTelevision(this)) return
+        track.setOnTouchListener { _, event ->
+            val length = player.duration.takeIf { it > 0 } ?: return@setOnTouchListener false
+            if (track.width <= 0) return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    val fraction = (event.x / track.width).coerceIn(0f, 1f)
+                    seekTo((fraction * length).toLong().coerceIn(0L, (length - 1_000).coerceAtLeast(0)))
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    handler.removeCallbacks(commitSeek)
+                    commitSeek.run()
+                    true
+                }
+                else -> false
+            }
+        }
     }
 
     /** Shows where a jump lands ("+1:30  ·  12:34") and makes it once the keys go quiet. */
