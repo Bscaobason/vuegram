@@ -13,6 +13,7 @@ import com.vuegram.R
 import com.vuegram.data.diagnostics.EventLog
 import com.vuegram.data.history.WatchHistory
 import com.vuegram.data.stream.StreamDiagnostics
+import com.vuegram.data.stream.StreamKeepAliveService
 import com.vuegram.data.stream.TdStreamServer
 import com.vuegram.domain.model.MediaItem
 import java.util.Locale
@@ -24,15 +25,21 @@ import java.util.Locale
  * mpv-android's intent API: http://mpv-android.github.io/mpv-android/intent.html
  *
  * A 4K video never starts in the built-in player with its hardware decoders first: on the phone and on the TV
- * they die on it before any error callback, so no retry can save it. It opens in mpv when installed, else the
- * built-in player starts with Android's software decoders first. The 1080p copy stays a manual Quality-menu
- * choice only.
+ * they die on it before any error callback, so no retry can save it. It opens in mpv when installed, else in
+ * VLC when installed (VLC is on Google Play for the TV, mpv is not), else the built-in player starts with
+ * Android's software decoders first. The 1080p copy stays a manual Quality-menu choice only.
+ *
+ * The keep-alive service runs only while an external player has the screen: the built-in player keeps this
+ * process in the foreground by itself, and starting the service for it crashed the slow TV — the service's
+ * onCreate waits on the main thread behind the player setup and misses its startForeground window. So the
+ * service is started here, at tap time and before the stream and the player, only for an external route.
  */
 object Player {
     /** When [play] last started a video; a second OK within [DOUBLE_PRESS_MS] is ignored. */
     private var lastPlayAt = 0L
     private const val DOUBLE_PRESS_MS = 1_500L
     private const val MPV = "is.xyz.mpv"
+    private const val VLC = "org.videolan.vlc"
 
     /** 4K or taller: the height at which a video counts as 4K for routing. */
     const val UHD_MIN_HEIGHT = 2160
@@ -53,19 +60,23 @@ object Player {
         BuiltIn,
         /** mpv: a 4K video, when mpv is installed. */
         Mpv,
-        /** The built-in player with Android's software decoders first: a 4K video with no mpv. */
+        /** VLC: a 4K video, when mpv is not installed but VLC is. */
+        Vlc,
+        /** The built-in player with Android's software decoders first: a 4K video with no external player. */
         BuiltInSoftwareFirst
     }
 
     /**
      * Which player opens a video [videoHeight] pixels tall, titled [title]. A 4K video goes to mpv when it is
-     * installed, else to the built-in player with software decoders first — the hardware decoders die on 4K
-     * before any error callback, so no retry can save it. Anything else plays in the built-in player as before.
+     * installed, else to VLC when that is installed, else to the built-in player with software decoders first —
+     * the hardware decoders die on 4K before any error callback, so no retry can save it. Anything else plays
+     * in the built-in player as before.
      */
-    fun routeFor(videoHeight: Int, mpvInstalled: Boolean, title: String = ""): PlayRoute =
+    fun routeFor(videoHeight: Int, mpvInstalled: Boolean, title: String = "", vlcInstalled: Boolean = false): PlayRoute =
         when {
             !isUhd(title, videoHeight) -> PlayRoute.BuiltIn
             mpvInstalled -> PlayRoute.Mpv
+            vlcInstalled -> PlayRoute.Vlc
             else -> PlayRoute.BuiltInSoftwareFirst
         }
 
@@ -97,7 +108,14 @@ object Player {
         lastPlayAt = now
         val height = item.videoHeight
         EventLog.event("play tap; file=${item.fileId}; chatId=${item.chatId}, messageId=${item.messageId}; useMpv=$useMpv; height=$height")
-        val route = routeFor(height, hasMpv(context), item.title)
+        val route = routeFor(height, hasMpv(context), item.title, hasVlc(context))
+        if (route == PlayRoute.Mpv || route == PlayRoute.Vlc || useMpv) {
+            // An external player is about to have the screen, so the process needs the keep-alive
+            // service — and it is started here, before the stream and the player setup, while the
+            // main thread is still free. Starting it later, behind player setup, missed its
+            // startForeground window on the slow TV and killed the app (1.3.9).
+            StreamKeepAliveService.start(context)
+        }
         val (url, resumeMs) = startStream(context, item, chatTitle, fromStart, height) ?: return
         try {
             val openInMpv = useMpv || route == PlayRoute.Mpv
@@ -114,11 +132,24 @@ object Player {
                 // video still must not lead with the hardware decoder that dies on it.
                 Toast.makeText(context, R.string.no_mpv, Toast.LENGTH_LONG).show()
             }
-            val softwareFirst = route == PlayRoute.BuiltInSoftwareFirst ||
+            if (route == PlayRoute.Vlc) {
+                val vlc = vlcIntent(context, url, item.title, resumeMs)
+                if (vlc != null) {
+                    EventLog.event("4K video, opening in VLC; file=${item.fileId}; height=$height")
+                    // VLC reports no position when it closes, so it is started, not launched for
+                    // a result: the pending resume entry is left alone instead of being cleared
+                    // as "gave up before playing".
+                    context.startActivity(vlc)
+                    return
+                }
+                // VLC vanished between the check and the launch: fall through to the built-in
+                // player, software decoders first, as when no external player is installed.
+            }
+            val softwareFirst = route == PlayRoute.BuiltInSoftwareFirst || route == PlayRoute.Vlc ||
                 (openInMpv && isUhd(item.title, height))
             if (softwareFirst) {
-                EventLog.event("4K video, no mpv: software decoders first; file=${item.fileId}; height=$height")
-                Toast.makeText(context, R.string.player_4k_no_mpv, Toast.LENGTH_LONG).show()
+                EventLog.event("4K video, no external player: software decoders first; file=${item.fileId}; height=$height")
+                Toast.makeText(context, R.string.player_4k_no_external, Toast.LENGTH_LONG).show()
             }
             context.startActivity(
                 PlayerActivity.intent(context, url, light(item), chatTitle, resumeMs, upNext, previous, softwareFirst = softwareFirst)
@@ -227,10 +258,27 @@ object Player {
         return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, s) else String.format(Locale.US, "%d:%02d", m, s)
     }
 
+    /** VLC for [url] at [resumeMs], or null when VLC is not installed. */
+    fun vlcIntent(context: Context, url: String, title: String, resumeMs: Long): Intent? {
+        if (!hasVlc(context)) return null
+        return Intent(Intent.ACTION_VIEW)
+            .setDataAndType(Uri.parse(url), "video/*")
+            .setPackage(VLC)
+            .putExtra("title", title)
+            .apply { if (resumeMs > 0) putExtra("position", resumeMs.toInt()) }
+    }
+
     /** mpv is installed and its player screen can be opened (not only the package present). */
     fun hasMpv(context: Context): Boolean {
         val intent = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("http://127.0.0.1/"), "video/*")
             .setClassName(MPV, "$MPV.MPVActivity")
+        return intent.resolveActivity(context.packageManager) != null
+    }
+
+    /** VLC is installed and can open a video stream. */
+    fun hasVlc(context: Context): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("http://127.0.0.1/"), "video/*")
+            .setPackage(VLC)
         return intent.resolveActivity(context.packageManager) != null
     }
 }

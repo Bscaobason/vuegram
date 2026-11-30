@@ -81,13 +81,14 @@
     <string name="downloads_deleted">Đã xóa</string>
     <string name="menu_delete_download">Xóa bản đã tải</string>
     <string name="player_seek_label">%1$s  ·  %2$s</string>
-    <string name="player_cannot_play">Định dạng video này không phát được ở đây, và mpv chưa được cài.</string>
+    <string name="player_cannot_play">Định dạng video này không phát được ở đây, và chưa cài mpv lẫn VLC.</string>
     <string name="player_local_cannot_play">File đã tải này không phát được.</string>
     <string name="player_stream_error_title">Video đã ngừng tải</string>
     <string name="close_player">Đóng</string>
     <string name="player_opening_mpv">Đang mở video này bằng mpv…</string>
+    <string name="player_opening_vlc">Đang mở video này bằng VLC…</string>
     <string name="no_mpv">mpv chưa được cài: phát ở đây thay thế</string>
-    <string name="player_4k_no_mpv">Video 4K: cài mpv để xem mượt nhất</string>
+    <string name="player_4k_no_external">Video 4K: cài mpv hoặc VLC để xem mượt nhất</string>
     <string name="menu_remove">Xóa khỏi Xem tiếp</string>
     <string name="menu_cancel">Hủy</string>
 

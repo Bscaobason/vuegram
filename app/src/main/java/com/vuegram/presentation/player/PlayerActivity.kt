@@ -57,6 +57,7 @@ import com.vuegram.data.library.SubtitleFile
 import com.vuegram.data.history.WatchHistory
 import com.vuegram.data.settings.AppSettings
 import com.vuegram.data.stream.StreamDiagnostics
+import com.vuegram.data.stream.StreamKeepAliveService
 import com.vuegram.data.stream.TdStreamServer
 import com.vuegram.domain.model.MediaItem as Video
 import com.vuegram.presentation.ui.Images
@@ -1227,30 +1228,44 @@ class PlayerActivity : FragmentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
-    /** ExoPlayer cannot decode this file: play it in mpv from here, or say so when mpv is not installed. */
+    /** ExoPlayer cannot decode this file: play it in mpv or VLC from here, or say so when neither is installed. */
     private fun handToMpv(error: PlaybackException? = null) {
         if (done) return
         val at = player.currentPosition.takeIf { it > 0 } ?: startAtMs
         val mpv = Player.mpvIntent(this, url, title, at)
-        if (mpv == null) {
-            // The decoder gave up and there is no mpv to fall back to, so the player closes: say so
-            // in the log — this used to vanish without a trace.
-            StreamDiagnostics.record(
-                "player ${error?.errorCodeName ?: "error"} (${error?.errorCode ?: "?"}) could not play, no mpv installed; " +
-                    "file=$playingFileId; hasPlayed=$hasPlayed; triedSoftware=$triedSoftware; " +
-                    "serverProbe=${StreamDiagnostics.lastServerProbe}"
-            )
-            errorRecorded = true
-            Toast.makeText(this, R.string.player_cannot_play, Toast.LENGTH_LONG).show()
+        if (mpv != null) {
             done = true
-            WatchHistory.clearPending()
-            finish()
+            player.stop()
+            // An external player is about to have the screen: keep this process (and its stream
+            // server) alive, started before the launch, while the main thread is still free.
+            StreamKeepAliveService.start(this)
+            Toast.makeText(this, R.string.player_opening_mpv, Toast.LENGTH_SHORT).show()
+            mpvLauncher.launch(mpv)
             return
         }
+        val vlc = Player.vlcIntent(this, url, title, at)
+        if (vlc != null) {
+            done = true
+            player.stop()
+            StreamKeepAliveService.start(this)
+            Toast.makeText(this, R.string.player_opening_vlc, Toast.LENGTH_SHORT).show()
+            // VLC reports no position when it closes, so it is started, not launched for a result:
+            // the pending resume entry is left alone instead of being cleared as "gave up".
+            startActivity(vlc)
+            return
+        }
+        // The decoder gave up and there is no external player to fall back to, so the player
+        // closes: say so in the log — this used to vanish without a trace.
+        StreamDiagnostics.record(
+            "player ${error?.errorCodeName ?: "error"} (${error?.errorCode ?: "?"}) could not play, no mpv or VLC installed; " +
+                "file=$playingFileId; hasPlayed=$hasPlayed; triedSoftware=$triedSoftware; " +
+                "serverProbe=${StreamDiagnostics.lastServerProbe}"
+        )
+        errorRecorded = true
+        Toast.makeText(this, R.string.player_cannot_play, Toast.LENGTH_LONG).show()
         done = true
-        player.stop()
-        Toast.makeText(this, R.string.player_opening_mpv, Toast.LENGTH_SHORT).show()
-        mpvLauncher.launch(mpv)
+        WatchHistory.clearPending()
+        finish()
     }
 
     /**

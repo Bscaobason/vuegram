@@ -176,7 +176,11 @@ object TdStreamServer {
         } catch (e: Exception) {
             StreamDiagnostics.recordProbe("port=$port probe=FAIL ${e.javaClass.simpleName}: ${e.message}")
         }
-        StreamKeepAliveService.start(context)
+        // The keep-alive service is NOT started here: it runs only while an external player has
+        // the screen, and Player.play starts it at tap time for an external route, before the
+        // player setup — starting it here, for every playback including the built-in player,
+        // crashed the slow TV (its onCreate waited behind player setup and missed its
+        // startForeground window, 1.3.9). release() still stops it when the player closes.
         return "http://127.0.0.1:${socket.localPort}/stream/$currentToken"
     }
 
