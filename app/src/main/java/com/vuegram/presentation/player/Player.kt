@@ -10,7 +10,6 @@ import android.widget.Toast
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import com.vuegram.R
-import com.vuegram.app.DeviceForm
 import com.vuegram.data.diagnostics.EventLog
 import com.vuegram.data.history.WatchHistory
 import com.vuegram.data.stream.StreamDiagnostics
@@ -24,9 +23,10 @@ import java.util.Locale
  * for files it cannot decode. mpv is opened for a result and reports the position (ms) when it closes; see
  * mpv-android's intent API: http://mpv-android.github.io/mpv-android/intent.html
  *
- * A 4K video on a phone never starts in the built-in player with its hardware decoders first: they die on it
- * before any error callback, so no retry can save it. It opens in mpv when installed, else the built-in player
- * starts with Android's software decoders first. The 1080p copy stays a manual Quality-menu choice only.
+ * A 4K video never starts in the built-in player with its hardware decoders first: on the phone and on the TV
+ * they die on it before any error callback, so no retry can save it. It opens in mpv when installed, else the
+ * built-in player starts with Android's software decoders first. The 1080p copy stays a manual Quality-menu
+ * choice only.
  */
 object Player {
     /** When [play] last started a video; a second OK within [DOUBLE_PRESS_MS] is ignored. */
@@ -41,21 +41,20 @@ object Player {
     enum class PlayRoute {
         /** The built-in player, hardware decoders first. */
         BuiltIn,
-        /** mpv: a 4K video on a phone, when mpv is installed. */
+        /** mpv: a 4K video, when mpv is installed. */
         Mpv,
-        /** The built-in player with Android's software decoders first: a 4K video on a phone with no mpv. */
+        /** The built-in player with Android's software decoders first: a 4K video with no mpv. */
         BuiltInSoftwareFirst
     }
 
     /**
-     * Which player opens a video [videoHeight] pixels tall. A 4K video on a phone goes to mpv when it is
-     * installed, else to the built-in player with software decoders first — the phone's hardware decoder
-     * dies on 4K before any error callback, so no retry can save it. Anything else, and any 4K video on
-     * a TV, plays in the built-in player as before.
+     * Which player opens a video [videoHeight] pixels tall. A 4K video goes to mpv when it is installed,
+     * else to the built-in player with software decoders first — the hardware decoders die on 4K before
+     * any error callback, so no retry can save it. Anything else plays in the built-in player as before.
      */
-    fun routeFor(videoHeight: Int, mpvInstalled: Boolean, isTelevision: Boolean): PlayRoute =
+    fun routeFor(videoHeight: Int, mpvInstalled: Boolean): PlayRoute =
         when {
-            videoHeight < UHD_MIN_HEIGHT || isTelevision -> PlayRoute.BuiltIn
+            videoHeight < UHD_MIN_HEIGHT -> PlayRoute.BuiltIn
             mpvInstalled -> PlayRoute.Mpv
             else -> PlayRoute.BuiltInSoftwareFirst
         }
@@ -88,7 +87,7 @@ object Player {
         lastPlayAt = now
         val height = item.videoHeight
         EventLog.event("play tap; file=${item.fileId}; chatId=${item.chatId}, messageId=${item.messageId}; useMpv=$useMpv; height=$height")
-        val route = routeFor(height, hasMpv(context), DeviceForm.isTelevision(context))
+        val route = routeFor(height, hasMpv(context))
         val (url, resumeMs) = startStream(context, item, chatTitle, fromStart, height) ?: return
         try {
             val openInMpv = useMpv || route == PlayRoute.Mpv

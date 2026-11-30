@@ -462,7 +462,7 @@ class PlayerActivity : FragmentActivity() {
 
     /**
      * Builds the player and starts the video at [atMs]. Decoder fallback lets Media3 move on to the next decoder when
-     * one fails to start; [softwareFirst] puts Android's software decoders ahead of the TV's hardware ones, which
+     * one fails to start; [softwareFirst] puts Android's software decoders ahead of the hardware ones, which
      * plays files the hardware decoder rejects (an unusual profile or level), at the cost of more CPU.
      */
     private fun startPlayer(atMs: Long, softwareFirst: Boolean) {
