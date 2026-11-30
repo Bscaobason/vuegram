@@ -77,6 +77,8 @@ object TdStreamServer {
     private const val SOCKET_TIMEOUT_MS = 15_000
     private const val MAX_HEADER_LINES = 50
     private const val MAX_LINE = 8192
+    /** Waits before retrying an empty read, by attempt: ~2.5 s of patience in all. */
+    private val READ_BACKOFF_MS = longArrayOf(300L, 700L, 1_500L)
 
     private var server: ServerSocket? = null
     private val readLock = Any()
@@ -141,7 +143,7 @@ object TdStreamServer {
             thread(name = "td-stream-accept", isDaemon = true) { acceptLoop(it) }
         }
         val previous = currentFileId
-        if (previous != 0 && previous != fileId) deleteFile(previous)
+        deletePreviousIfDifferent(previous, fileId)
         currentFileId = fileId
         currentToken = UUID.randomUUID().toString()
         currentMimeType = mimeType
@@ -298,6 +300,49 @@ object TdStreamServer {
         }
     }
 
+    /**
+     * Deletes the previous stream's file, unless it is the same Telegram file as the new one.
+     * TDLib hands out a new local id for the same remote file when a message is re-fetched (or the
+     * process restarts), so comparing local ids alone wipes a download that was already underway
+     * and the new stream starts from nothing — the tail is never ready. The check runs off the
+     * calling thread: the delete itself is fire-and-forget, and a lookup must never stall a tap.
+     * A lookup that fails keeps the old behaviour (delete): streams are not storage. A file that
+     * has become current again in the meantime is never deleted.
+     */
+    private fun deletePreviousIfDifferent(previous: Int, fileId: Int) {
+        if (previous == 0 || previous == fileId) return
+        prefetchPool.execute {
+            try {
+                val previousFile = call(TdApi.GetFile(previous), 30) as? TdApi.File
+                val nextFile = call(TdApi.GetFile(fileId), 30) as? TdApi.File
+                if (previous == currentFileId) return@execute
+                if (isSameRemoteFile(previousFile, nextFile)) {
+                    // Same remote file under a new local id: keep the bytes already downloaded.
+                    EventLog.event("stream kept previous download; file=$previous same remote file as $fileId")
+                    return@execute
+                }
+                deleteFile(previous)
+            } catch (e: Exception) {
+                Log.d(TAG, "remote-id lookup failed, deleting previous file $previous: ${e.message}")
+                deleteFile(previous)
+            }
+        }
+    }
+
+    /**
+     * True when [previous] and [next] are the same Telegram file under different local ids. The
+     * remote id is the primary key; the unique id is the persistent fallback — TDLib notes a file
+     * can carry several valid remote ids, while the unique id stays the same for the same file.
+     * An empty or unknown id on either side is never a match: two unknowns are not the same file.
+     */
+    internal fun isSameRemoteFile(previous: TdApi.File?, next: TdApi.File?): Boolean {
+        val previousRemote = previous?.remote ?: return false
+        val nextRemote = next?.remote ?: return false
+        val remoteMatch = previousRemote.id.isNotBlank() && previousRemote.id == nextRemote.id
+        val uniqueMatch = previousRemote.uniqueId.isNotBlank() && previousRemote.uniqueId == nextRemote.uniqueId
+        return remoteMatch || uniqueMatch
+    }
+
     private fun acceptLoop(socket: ServerSocket) {
         var failures = 0
         while (!socket.isClosed) {
@@ -431,9 +476,12 @@ object TdStreamServer {
 
         // What the player actually got on this connection, for Send log: how long the first body
         // byte took, and how many bytes followed. Headers with no body bytes at all are the player
-        // buffering forever with nothing to play — a close that leaves no player error.
+        // buffering forever with nothing to play — a close that leaves no player error. When that
+        // happens, the reason the read failed goes on the line too: the exception itself only
+        // reached logcat, which is unreadable on this device.
         var bytesServed = 0L
         var firstByteMs: Long? = null
+        var readError: String? = null
         var pos = start
         var first = true
         try {
@@ -450,12 +498,14 @@ object TdStreamServer {
             out.flush()
         } catch (e: IOException) {
             // The player closed this connection, usually to seek; it opens a new one at the new position.
+            // The same catch also holds a read that failed, which is the reason a 0-byte line needs.
+            readError = e.message
             Log.d(TAG, "stream $fileId stopped at $pos: ${e.message}")
         }
         val livedMs = SystemClock.elapsedRealtime() - requestStartMs
         EventLog.event(
             if (bytesServed == 0L) {
-                "stream file=$fileId range=$start-$end served=0B after headers (no body bytes); status=$status ua=$ua; lived=${livedMs}ms"
+                "stream file=$fileId range=$start-$end served=0B after headers (no body bytes); status=$status ua=$ua; lived=${livedMs}ms; reason=${readError ?: "unknown"}"
             } else {
                 "stream file=$fileId range=$start-$end served=${bytesServed}B firstByte=${firstByteMs}ms status=$status ua=$ua; lived=${livedMs}ms"
             }
@@ -470,7 +520,11 @@ object TdStreamServer {
         // Mid-stream, Telegram dropped: wait briefly for it to come back, then fail fast instead of holding
         // this connection (and the read lock) for the whole download timeout while the player has given up.
         if (!awaitConnection(CONNECTION_WAIT_MS)) throw IOException("Telegram is not connected")
-        repeat(3) {
+        // The bytes are not on disk yet: TDLib's download can lag the request, and a part asked for a
+        // moment too early comes back empty. Three instant retries all failed within milliseconds,
+        // so wait briefly between attempts and let the bytes arrive; a download that is really dead
+        // still fails after a few seconds, not after a whole download timeout.
+        for (attempt in 0..3) {
             if (fileId != currentFileId) throw IOException("the video was released")
             val download = call(TdApi.DownloadFile(fileId, PRIORITY, offset, count, true), DOWNLOAD_TIMEOUT_S)
             if (fileId != currentFileId) throw IOException("the video was released")
@@ -483,9 +537,20 @@ object TdStreamServer {
                 prefetchChunk(fileId, offset + part.data.size)
                 return part.data
             }
+            val backoff = readBackoffDelay(attempt)
+                ?: throw IOException("could not read $count bytes at $offset")
+            try {
+                Thread.sleep(backoff)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw IOException("could not read $count bytes at $offset")
+            }
         }
         throw IOException("could not read $count bytes at $offset")
     }
+
+    /** The wait before retrying an empty read, by attempt (0 first); null when out of retries. */
+    internal fun readBackoffDelay(attempt: Int): Long? = READ_BACKOFF_MS.getOrNull(attempt)
 
     private fun call(query: TdApi.Function<*>, timeoutSeconds: Long): TdApi.Object? {
         val latch = CountDownLatch(1)
