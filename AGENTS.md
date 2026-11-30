@@ -64,7 +64,9 @@ Notes for coding agents working on VueGram TV. People should start with `README.
   http://mpv-android.github.io/mpv-android/intent.html — VLC (`org.videolan.vlc`) is the second fallback for
   4K when mpv is not installed (mpv is not on Google Play for the TV, VLC is): it is started with
   `startActivity`, not launched for a result, because it reports no position when it closes, so the pending
-  resume entry is left alone instead of being cleared as "gave up".
+  resume entry is left alone instead of being cleared as "gave up". The long-press menu offers each external
+  player only when installed (`Player.externalPlayers`, mpv first, then VLC); the manual VLC choice
+  (`Player.play(useVlc = true)`) goes through the same `startActivity` path.
 
 - **Updates stay verified.** An update is installed only when its SHA-256 matches the release's `.apk.sha256` and its
   signing certificate equals the installed app's. Don't loosen either check, and never commit the release key,
@@ -144,8 +146,10 @@ the phone screens, and never put touch-only behaviour in the TV screens — each
 - **Downloads tab.** `DownloadedFiles` lists the exported videos from MediaStore (`Download/VueGram TV`, newest
   first); below Android 10 it lists the app's own Downloads folder and shares files through the `FileProvider`. Tap
   plays the copy in VueGram's own player (`PlayerActivity.intentForLocal`, by its content URI), long press deletes
-  the exported file. A video already downloaded also offers **Delete downloaded copy** in its own long-press menu
-  (TV and phone alike — the TV has no Downloads tab, so this is its only way to delete one). A download still running is not listed
+  the exported file. On the TV the list is `TvDownloadsFragment`, opened from the **Downloads** button next to
+  Settings on the library's top bar (same tap-to-play, hold-to-delete, and running-download note); on the phone it
+  is the Downloads tab (`PhoneDownloadsFragment`). A video already downloaded also offers **Delete downloaded copy** in its own long-press menu
+  (TV and phone alike). A download still running is not listed
   yet — its title and progress show in the note above the list (from `VideoDownload.current`, polled twice a second),
   and it appears when it finishes. A chat recreated mid-download re-attaches its progress dialog the same way the TV
   chat does (`reattachDownload`).

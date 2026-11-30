@@ -91,6 +91,22 @@
                 android:textColor="@color/tv_button_text"
                 android:textSize="@dimen/text_body" />
 
+            <!-- Downloads: the videos saved for offline viewing, newest first; OK plays one in VueGram's own player. -->
+            <Button
+                android:id="@+id/downloads"
+                style="@style/TvText"
+                android:layout_width="wrap_content"
+                android:layout_height="52dp"
+                android:layout_marginEnd="20dp"
+                android:background="@drawable/tv_button_bg"
+                android:fontFamily="@font/outfit_medium"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:text="@string/tv_downloads"
+                android:textAllCaps="false"
+                android:textColor="@color/tv_button_text"
+                android:textSize="@dimen/text_body" />
+
             <!-- Voice search: shown only when the TV has speech recognition. -->
             <ImageButton
                 android:id="@+id/voice"

@@ -20,6 +20,7 @@
     <string name="library_empty">Chưa có nhóm hay kênh nào</string>
     <string name="phone_tab_library">Thư viện</string>
     <string name="phone_tab_downloads">Đã tải</string>
+    <string name="tv_downloads">Đã tải xuống</string>
     <string name="phone_no_chat_selected">Chọn một kênh để xem video</string>
     <string name="phone_onboarding_welcome_body">Các kênh và nhóm Telegram của bạn, trên điện thoại. Cài đặt mất khoảng hai phút: API keys Telegram của bạn, rồi số điện thoại và mã đăng nhập.</string>
     <string name="phone_onboarding_keys_body">VueGram kết nối Telegram bằng API ID và hash của riêng bạn. Miễn phí: trên my.telegram.org, đăng nhập bằng số điện thoại, mở API development tools và tạo một app (tên gì cũng được). Rồi nhập hai giá trị bên dưới.</string>
@@ -66,6 +67,7 @@
     <string name="menu_mark_watched">Đánh dấu đã xem</string>
     <string name="menu_mark_unwatched">Đánh dấu chưa xem</string>
     <string name="menu_play_mpv">Phát bằng mpv</string>
+    <string name="menu_play_vlc">Phát bằng VLC</string>
     <string name="menu_from_start">Phát từ đầu</string>
     <string name="menu_download">Tải về để xem ngoại tuyến</string>
     <string name="download_running">Đã có một lượt tải khác đang chạy.</string>

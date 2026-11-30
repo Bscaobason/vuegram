@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The downloaded videos, newest first. OK on one plays it; hold OK to delete it. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/tv_background">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:paddingStart="72dp"
+        android:paddingTop="40dp"
+        android:paddingEnd="72dp"
+        android:paddingBottom="40dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <include
+                android:id="@+id/back"
+                layout="@layout/view_back_button" />
+
+            <TextView
+                android:id="@+id/tv_title"
+                style="@style/TvText.Hero"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="28dp"
+                android:text="@string/tv_downloads" />
+
+            <TextView
+                android:id="@+id/downloads_running"
+                style="@style/TvText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/downloads_running"
+                android:textColor="@color/tv_text_dim"
+                android:textSize="@dimen/text_body"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/empty"
+                style="@style/TvText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="28dp"
+                android:text="@string/downloads_empty"
+                android:textColor="@color/tv_text_dim"
+                android:textSize="@dimen/text_body"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/rows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="28dp"
+                android:orientation="vertical" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

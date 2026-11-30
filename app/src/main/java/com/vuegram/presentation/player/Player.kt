@@ -20,8 +20,8 @@ import java.util.Locale
 
 /**
  * Starts a video, streamed from Telegram by TdStreamServer, where the viewer stopped last time. It plays in the
- * built-in player ([PlayerActivity]) unless [play] is asked for mpv, which the built-in player also falls back to
- * for files it cannot decode. mpv is opened for a result and reports the position (ms) when it closes; see
+ * built-in player ([PlayerActivity]) unless [play] is asked for mpv or VLC, which the built-in player also falls
+ * back to for files it cannot decode. mpv is opened for a result and reports the position (ms) when it closes; see
  * mpv-android's intent API: http://mpv-android.github.io/mpv-android/intent.html
  *
  * A 4K video never starts in the built-in player with its hardware decoders first: on the phone and on the TV
@@ -80,9 +80,22 @@ object Player {
             else -> PlayRoute.BuiltInSoftwareFirst
         }
 
+    /** An external player the long-press menu can offer. */
+    enum class ExternalPlayer { Mpv, Vlc }
+
     /**
-     * [fromStart] ignores the saved position; [useMpv] opens mpv instead of the built-in player.
-     * [launcher] receives mpv's result (MpvHost.playerLauncher).
+     * The external players the long-press menu offers, in order: mpv first, then VLC — each only when
+     * installed, so the menu never offers a player that is not there.
+     */
+    fun externalPlayers(mpvInstalled: Boolean, vlcInstalled: Boolean): List<ExternalPlayer> =
+        buildList {
+            if (mpvInstalled) add(ExternalPlayer.Mpv)
+            if (vlcInstalled) add(ExternalPlayer.Vlc)
+        }
+
+    /**
+     * [fromStart] ignores the saved position; [useMpv] opens mpv instead of the built-in player;
+     * [useVlc] opens VLC instead of the built-in player. [launcher] receives mpv's result (MpvHost.playerLauncher).
      */
     fun play(
         context: Context,
@@ -90,6 +103,7 @@ object Player {
         item: MediaItem,
         chatTitle: String,
         useMpv: Boolean = false,
+        useVlc: Boolean = false,
         fromStart: Boolean = false,
         upNext: List<MediaItem> = emptyList(),
         previous: List<MediaItem> = emptyList()
@@ -107,9 +121,9 @@ object Player {
         }
         lastPlayAt = now
         val height = item.videoHeight
-        EventLog.event("play tap; file=${item.fileId}; chatId=${item.chatId}, messageId=${item.messageId}; useMpv=$useMpv; height=$height")
+        EventLog.event("play tap; file=${item.fileId}; chatId=${item.chatId}, messageId=${item.messageId}; useMpv=$useMpv; useVlc=$useVlc; height=$height")
         val route = routeFor(height, hasMpv(context), item.title, hasVlc(context))
-        if (route == PlayRoute.Mpv || route == PlayRoute.Vlc || useMpv) {
+        if (route == PlayRoute.Mpv || route == PlayRoute.Vlc || useMpv || useVlc) {
             // An external player is about to have the screen, so the process needs the keep-alive
             // service — and it is started here, before the stream and the player setup, while the
             // main thread is still free. Starting it later, behind player setup, missed its
@@ -132,10 +146,15 @@ object Player {
                 // video still must not lead with the hardware decoder that dies on it.
                 Toast.makeText(context, R.string.no_mpv, Toast.LENGTH_LONG).show()
             }
-            if (route == PlayRoute.Vlc) {
+            val openInVlc = useVlc || route == PlayRoute.Vlc
+            if (openInVlc) {
                 val vlc = vlcIntent(context, url, item.title, resumeMs)
                 if (vlc != null) {
-                    EventLog.event("4K video, opening in VLC; file=${item.fileId}; height=$height")
+                    if (route == PlayRoute.Vlc) {
+                        EventLog.event("4K video, opening in VLC; file=${item.fileId}; height=$height")
+                    } else {
+                        EventLog.event("opening in VLC from the menu; file=${item.fileId}; height=$height")
+                    }
                     // VLC reports no position when it closes, so it is started, not launched for
                     // a result: the pending resume entry is left alone instead of being cleared
                     // as "gave up before playing".
@@ -143,10 +162,10 @@ object Player {
                     return
                 }
                 // VLC vanished between the check and the launch: fall through to the built-in
-                // player, software decoders first, as when no external player is installed.
+                // player, software decoders first for a 4K video, as when no external player is installed.
             }
             val softwareFirst = route == PlayRoute.BuiltInSoftwareFirst || route == PlayRoute.Vlc ||
-                (openInMpv && isUhd(item.title, height))
+                (openInMpv && isUhd(item.title, height)) || (openInVlc && isUhd(item.title, height))
             if (softwareFirst) {
                 EventLog.event("4K video, no external player: software decoders first; file=${item.fileId}; height=$height")
                 Toast.makeText(context, R.string.player_4k_no_external, Toast.LENGTH_LONG).show()

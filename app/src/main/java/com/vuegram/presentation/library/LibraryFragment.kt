@@ -215,8 +215,9 @@ class LibraryFragment : Fragment(R.layout.fragment_library), VoiceSearchHost, Ba
         checkForUpdate(view.findViewById(R.id.update_pill))
         StatusText.followConnection(view.findViewById(R.id.connection))
         view.findViewById<Button>(R.id.settings).setOnClickListener { openSettings() }
+        view.findViewById<Button>(R.id.downloads).setOnClickListener { openDownloads() }
         voice.attach(view.findViewById(R.id.voice))
-        keepSidewaysInBar(view.findViewById(R.id.top_bar), R.id.update_pill, R.id.settings, R.id.voice, R.id.search, R.id.refresh)
+        keepSidewaysInBar(view.findViewById(R.id.top_bar), R.id.update_pill, R.id.settings, R.id.downloads, R.id.voice, R.id.search, R.id.refresh)
         RefreshButton(view.findViewById(R.id.refresh), R.string.refresh_done_channels) { done ->
             // Every pinned channel's row is asked again (unless Telegram asked VueGram to slow down), then the chats.
             // While Telegram asks VueGram to slow down nothing is asked, so no "up to date" either.
@@ -734,6 +735,16 @@ class LibraryFragment : Fragment(R.layout.fragment_library), VoiceSearchHost, Ba
             .setCustomAnimations(android.R.anim.fade_in, android.R.anim.fade_out, android.R.anim.fade_in, android.R.anim.fade_out)
             .hide(this)
             .add(R.id.main_browse_fragment, SettingsFragment())
+            .addToBackStack(null)
+            .commit()
+    }
+
+    /** The videos downloaded for offline viewing, newest first; Back returns here. */
+    private fun openDownloads() {
+        parentFragmentManager.beginTransaction()
+            .setCustomAnimations(android.R.anim.fade_in, android.R.anim.fade_out, android.R.anim.fade_in, android.R.anim.fade_out)
+            .hide(this)
+            .add(R.id.main_browse_fragment, TvDownloadsFragment())
             .addToBackStack(null)
             .commit()
     }

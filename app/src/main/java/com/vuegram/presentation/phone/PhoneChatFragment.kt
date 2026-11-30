@@ -431,20 +431,26 @@ class PhoneChatFragment : Fragment(R.layout.fragment_phone_chat), BackHandler {
             .commit()
     }
 
-    /** Long press on a video: play it in mpv, from the start, or change whether it counts as watched. A video
-     * already downloaded also offers to delete the exported copy. */
+    /** Long press on a video: play it in mpv or VLC (each only when installed), from the start, or change
+     * whether it counts as watched. A video already downloaded also offers to delete the exported copy. */
     private fun showVideoMenu(item: MediaItem) {
         val main = activity as? MpvHost ?: return
         val watched = WatchHistory.get(item.chatId, item.messageId)?.watched == true
-        val actions = mutableListOf(
-            getString(R.string.menu_play_mpv) to {
-                Player.play(requireContext(), main.playerLauncher, item, titleOf(item), useMpv = true)
-            },
-            getString(R.string.menu_from_start) to {
-                Player.play(requireContext(), main.playerLauncher, item, titleOf(item), fromStart = true, upNext = upNext(item), previous = previous(item))
-            },
-            getString(R.string.menu_download) to { downloadVideo(item) },
-        )
+        val actions = mutableListOf<Pair<String, () -> Unit>>()
+        for (player in Player.externalPlayers(Player.hasMpv(requireContext()), Player.hasVlc(requireContext()))) {
+            when (player) {
+                Player.ExternalPlayer.Mpv -> actions += getString(R.string.menu_play_mpv) to {
+                    Player.play(requireContext(), main.playerLauncher, item, titleOf(item), useMpv = true)
+                }
+                Player.ExternalPlayer.Vlc -> actions += getString(R.string.menu_play_vlc) to {
+                    Player.play(requireContext(), main.playerLauncher, item, titleOf(item), useVlc = true)
+                }
+            }
+        }
+        actions += getString(R.string.menu_from_start) to {
+            Player.play(requireContext(), main.playerLauncher, item, titleOf(item), fromStart = true, upNext = upNext(item), previous = previous(item))
+        }
+        actions += getString(R.string.menu_download) to { downloadVideo(item) }
         DownloadedFiles.find(requireContext(), VideoDownload.fileNameFor(item.title, item.messageId))?.let { file ->
             actions += getString(R.string.menu_delete_download) to { confirmDeleteDownload(file) }
         }
