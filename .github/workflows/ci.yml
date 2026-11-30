@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+actions: write
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -85,3 +86,23 @@ jobs:
           name: vuegram-phone-release-apk
           path: app/build/outputs/apk/phone/release/*.apk
           retention-days: 7
+
+      - name: Keep only the 3 newest artifacts
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const keep = 3;
+            const artifacts = await github.paginate(
+              github.rest.actions.listArtifactsForRepo,
+              { owner: context.repo.owner, repo: context.repo.repo, per_page: 100 }
+            );
+            artifacts.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            const stale = artifacts.slice(keep);
+            for (const art of stale) {
+              console.log(`Deleting artifact ${art.name} #${art.id} (${art.size_in_bytes} bytes, created ${art.created_at})`);
+              await github.rest.actions.deleteArtifact({
+                owner: context.repo.owner, repo: context.repo.repo, artifact_id: art.id
+              });
+            }
+            console.log(`Kept ${Math.min(keep, artifacts.length)} newest artifact(s), deleted ${stale.length}.`);
