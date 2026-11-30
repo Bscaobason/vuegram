@@ -125,6 +125,10 @@ class PlayerActivity : FragmentActivity() {
     private var hasPlayed = false
     /** The one silent stream retry for this video has been used; after that the viewer decides. */
     private var streamAutoRetried = false
+    /** A player error has been seen for the video playing; cleared when another video starts. */
+    private var errorSeen = false
+    /** ...and a failure for it is on record (in memory and on disk); cleared with errorSeen. */
+    private var errorRecorded = false
     /** The silent stream retry waiting to run; cancelled when another video starts or the player closes. */
     private var pendingStreamRetry: Runnable? = null
     /** A file already on the device (a downloaded copy): no Telegram stream to retry. */
@@ -487,15 +491,16 @@ class PlayerActivity : FragmentActivity() {
 
             override fun onPlayerError(error: PlaybackException) {
                 Log.w(TAG, "ExoPlayer cannot play this video: ${error.errorCodeName}", error)
-                if (isStreamError(error) || (!hasPlayed && error.errorCode in PARSING_ERRORS)) {
-                    // For Settings › Send log: the next failure can be read from the log instead of guessed.
-                    StreamDiagnostics.record(
-                        "player ${error.errorCodeName} (${error.errorCode}) at ${player.currentPosition}ms; " +
-                            "TDLib=${TdLibClient.connection}; fastStreaming=${AppSettings.fastStreaming}; " +
-                            "file=$playingFileId; hasPlayed=$hasPlayed; autoRetried=$streamAutoRetried; " +
-                            "serverProbe=${StreamDiagnostics.lastServerProbe}"
-                    )
-                }
+                errorSeen = true
+                // For Settings › Send log: every player error is recorded, not just stream ones — a
+                // decoder error that ends in mpv (or in leaving) used to vanish without a trace.
+                StreamDiagnostics.record(
+                    "player ${error.errorCodeName} (${error.errorCode}) at ${player.currentPosition}ms; " +
+                        "TDLib=${TdLibClient.connection}; fastStreaming=${AppSettings.fastStreaming}; " +
+                        "file=$playingFileId; hasPlayed=$hasPlayed; triedSoftware=$triedSoftware; " +
+                        "autoRetried=$streamAutoRetried; serverProbe=${StreamDiagnostics.lastServerProbe}"
+                )
+                errorRecorded = true
                 when {
                     dropBrokenSubtitles(error) -> Unit
                     // The stream itself failed (network, or Telegram slowing down): mpv would fail the same way.
@@ -505,7 +510,7 @@ class PlayerActivity : FragmentActivity() {
                     // to mpv and leave.
                     !hasPlayed && error.errorCode in PARSING_ERRORS -> onStreamError()
                     isDecoderError(error) && !triedSoftware -> retryInSoftware()
-                    else -> handToMpv()
+                    else -> handToMpv(error)
                 }
             }
         })
@@ -665,6 +670,8 @@ class PlayerActivity : FragmentActivity() {
         alignWithTitle(titleView, findViewById(R.id.player_chat))
         done = false
         triedSoftware = false
+        errorSeen = false
+        errorRecorded = false
         refreshQueue()
         load(resumeMs)
         prefetchNext()
@@ -1123,11 +1130,19 @@ class PlayerActivity : FragmentActivity() {
     }
 
     /** ExoPlayer cannot decode this file: play it in mpv from here, or say so when mpv is not installed. */
-    private fun handToMpv() {
+    private fun handToMpv(error: PlaybackException? = null) {
         if (done) return
         val at = player.currentPosition.takeIf { it > 0 } ?: startAtMs
         val mpv = Player.mpvIntent(this, url, title, at)
         if (mpv == null) {
+            // The decoder gave up and there is no mpv to fall back to, so the player closes: say so
+            // in the log — this used to vanish without a trace.
+            StreamDiagnostics.record(
+                "player ${error?.errorCodeName ?: "error"} (${error?.errorCode ?: "?"}) could not play, no mpv installed; " +
+                    "file=$playingFileId; hasPlayed=$hasPlayed; triedSoftware=$triedSoftware; " +
+                    "serverProbe=${StreamDiagnostics.lastServerProbe}"
+            )
+            errorRecorded = true
             Toast.makeText(this, R.string.player_cannot_play, Toast.LENGTH_LONG).show()
             done = true
             WatchHistory.clearPending()
@@ -1189,6 +1204,14 @@ class PlayerActivity : FragmentActivity() {
         if (isFinishing && !done && ::player.isInitialized) {
             done = true
             WatchHistory.finishPending(player.currentPosition, player.duration.takeIf { it > 0 })
+        }
+        // Safety net: the player saw an error and is closing without a failure on record — the error
+        // path that skipped the record is a bug, but the log must still say the player died after one.
+        if (isFinishing && errorSeen && !errorRecorded) {
+            StreamDiagnostics.record(
+                "player exited after error (no failure was recorded); file=$playingFileId; " +
+                    "hasPlayed=$hasPlayed; triedSoftware=$triedSoftware"
+            )
         }
         handler.removeCallbacksAndMessages(null)
         player.release()
