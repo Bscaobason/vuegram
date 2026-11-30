@@ -22,12 +22,42 @@ import java.util.Locale
  * built-in player ([PlayerActivity]) unless [play] is asked for mpv, which the built-in player also falls back to
  * for files it cannot decode. mpv is opened for a result and reports the position (ms) when it closes; see
  * mpv-android's intent API: http://mpv-android.github.io/mpv-android/intent.html
+ *
+ * A 4K video never starts in the built-in player with its hardware decoders first: on the phone and on the TV
+ * they die on it before any error callback, so no retry can save it. It opens in mpv when installed, else the
+ * built-in player starts with Android's software decoders first. The 1080p copy stays a manual Quality-menu
+ * choice only.
  */
 object Player {
     /** When [play] last started a video; a second OK within [DOUBLE_PRESS_MS] is ignored. */
     private var lastPlayAt = 0L
     private const val DOUBLE_PRESS_MS = 1_500L
     private const val MPV = "is.xyz.mpv"
+
+    /** 4K or taller: the height at which a video counts as 4K for routing. */
+    const val UHD_MIN_HEIGHT = 2160
+
+    /** Where a video opens. */
+    enum class PlayRoute {
+        /** The built-in player, hardware decoders first. */
+        BuiltIn,
+        /** mpv: a 4K video, when mpv is installed. */
+        Mpv,
+        /** The built-in player with Android's software decoders first: a 4K video with no mpv. */
+        BuiltInSoftwareFirst
+    }
+
+    /**
+     * Which player opens a video [videoHeight] pixels tall. A 4K video goes to mpv when it is installed,
+     * else to the built-in player with software decoders first — the hardware decoders die on 4K before
+     * any error callback, so no retry can save it. Anything else plays in the built-in player as before.
+     */
+    fun routeFor(videoHeight: Int, mpvInstalled: Boolean): PlayRoute =
+        when {
+            videoHeight < UHD_MIN_HEIGHT -> PlayRoute.BuiltIn
+            mpvInstalled -> PlayRoute.Mpv
+            else -> PlayRoute.BuiltInSoftwareFirst
+        }
 
     /**
      * [fromStart] ignores the saved position; [useMpv] opens mpv instead of the built-in player.
@@ -55,20 +85,34 @@ object Player {
             return
         }
         lastPlayAt = now
-        EventLog.event("play tap; file=${item.fileId}; chatId=${item.chatId}, messageId=${item.messageId}; useMpv=$useMpv")
-        val (url, resumeMs) = startStream(context, item, chatTitle, fromStart) ?: return
+        val height = item.videoHeight
+        EventLog.event("play tap; file=${item.fileId}; chatId=${item.chatId}, messageId=${item.messageId}; useMpv=$useMpv; height=$height")
+        val route = routeFor(height, hasMpv(context))
+        val (url, resumeMs) = startStream(context, item, chatTitle, fromStart, height) ?: return
         try {
-            if (!useMpv) {
-                context.startActivity(PlayerActivity.intent(context, url, light(item), chatTitle, resumeMs, upNext, previous))
-                return
-            }
-            val mpv = mpvIntent(context, url, item.title, resumeMs)
-            if (mpv != null) {
-                launcher.launch(mpv)
-            } else {
+            val openInMpv = useMpv || route == PlayRoute.Mpv
+            if (openInMpv) {
+                val mpv = mpvIntent(context, url, item.title, resumeMs)
+                if (mpv != null) {
+                    if (route == PlayRoute.Mpv) {
+                        EventLog.event("4K video, opening in mpv; file=${item.fileId}; height=$height")
+                    }
+                    launcher.launch(mpv)
+                    return
+                }
+                // Asked for mpv and it is not installed: play here instead, as before — but a 4K
+                // video still must not lead with the hardware decoder that dies on it.
                 Toast.makeText(context, R.string.no_mpv, Toast.LENGTH_LONG).show()
-                context.startActivity(PlayerActivity.intent(context, url, light(item), chatTitle, resumeMs, upNext, previous))
             }
+            val softwareFirst = route == PlayRoute.BuiltInSoftwareFirst ||
+                (openInMpv && height >= UHD_MIN_HEIGHT)
+            if (softwareFirst) {
+                EventLog.event("4K video, no mpv: software decoders first; file=${item.fileId}; height=$height")
+                Toast.makeText(context, R.string.player_4k_no_mpv, Toast.LENGTH_LONG).show()
+            }
+            context.startActivity(
+                PlayerActivity.intent(context, url, light(item), chatTitle, resumeMs, upNext, previous, softwareFirst = softwareFirst)
+            )
         } catch (e: Exception) {
             // The player could not be opened at all: say so in the log, not just in logcat.
             StreamDiagnostics.record("could not open the player: ${e.javaClass.simpleName}: ${e.message}")
@@ -82,15 +126,17 @@ object Player {
     /**
      * Starts streaming [item] (the previous video's file is deleted), remembers it as the one playing, and says where it
      * resumes. Returns the stream's URL and the position to start at, or null when the item has no file.
+     * [height] is the video's height in pixels (0 when unknown), recorded with the stream start so a log can say
+     * which videos were 4K.
      */
-    fun startStream(context: Context, item: MediaItem, chatTitle: String, fromStart: Boolean = false): Pair<String, Long>? {
+    fun startStream(context: Context, item: MediaItem, chatTitle: String, fromStart: Boolean = false, height: Int = 0): Pair<String, Long>? {
         val fileId = item.fileId
         if (fileId == null) {
             // A video with no file at all: say so in the log instead of silently not starting.
             StreamDiagnostics.record("no file for this video (chatId=${item.chatId}, messageId=${item.messageId})")
             return null
         }
-        val url = TdStreamServer.start(context, fileId)
+        val url = TdStreamServer.start(context, fileId, height)
         val resumeMs = if (fromStart) 0L else WatchHistory.resumePositionMs(item.chatId, item.messageId)
         WatchHistory.setPending(item.chatId, item.messageId, item.title, chatTitle, item.durationSeconds * 1000L)
         if (resumeMs > 0) {
@@ -172,7 +218,7 @@ object Player {
     }
 
     /** mpv is installed and its player screen can be opened (not only the package present). */
-    private fun hasMpv(context: Context): Boolean {
+    fun hasMpv(context: Context): Boolean {
         val intent = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("http://127.0.0.1/"), "video/*")
             .setClassName(MPV, "$MPV.MPVActivity")
         return intent.resolveActivity(context.packageManager) != null

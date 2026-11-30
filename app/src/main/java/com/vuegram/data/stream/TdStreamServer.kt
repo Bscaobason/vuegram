@@ -108,9 +108,10 @@ object TdStreamServer {
     /** The app's files dir, for the free-space gate (usable space is per partition, as TDLib's cache). */
     @Volatile private var storageDir: File? = null
 
-    /** Returns the URL the player opens for [fileId]; the previous video's file is deleted first. */
+    /** Returns the URL the player opens for [fileId]; the previous video's file is deleted first.
+     * [height] is the video's height in pixels (0 when unknown), recorded with the stream start. */
     @Synchronized
-    fun start(context: Context, fileId: Int): String {
+    fun start(context: Context, fileId: Int, height: Int = 0): String {
         val socket = server ?: ServerSocket(0, 8, InetAddress.getByName("127.0.0.1")).also {
             server = it
             thread(name = "td-stream-accept", isDaemon = true) { acceptLoop(it) }
@@ -137,9 +138,9 @@ object TdStreamServer {
         // Telegram was connected when it started. A player that closes without ever playing used
         // to leave a log that did not even say which video was tapped.
         StreamDiagnostics.record(
-            "stream started file=$fileId; TDLib=${TdLibClient.connection}; fastStreaming=${AppSettings.fastStreaming}"
+            "stream started file=$fileId; height=$height; TDLib=${TdLibClient.connection}; fastStreaming=${AppSettings.fastStreaming}"
         )
-        EventLog.event("stream started file=$fileId; TDLib=${TdLibClient.connection}; fastStreaming=${AppSettings.fastStreaming}")
+        EventLog.event("stream started file=$fileId; height=$height; TDLib=${TdLibClient.connection}; fastStreaming=${AppSettings.fastStreaming}")
         // A trace that start() ran, written before the async probe: if the app dies in the moments
         // after start(), the log still shows the stream was started and the probe never answered.
         StreamDiagnostics.recordProbe("port=$port probe=pending")

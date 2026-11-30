@@ -78,7 +78,9 @@ import java.util.Locale
  * Where the viewer stopped is saved every 30 s and on leaving; the end of a video marks it watched and, with Play next
  * on, counts down to the chat's next video ("Up next": OK plays it now, Back stops). When the TV's hardware decoder
  * refuses a file, the player tries the next decoder, then Android's software decoders first; only a file none of them
- * can play is handed to mpv, if installed, at the same position.
+ * can play is handed to mpv, if installed, at the same position. A 4K video on a phone starts in mpv when installed,
+ * else with software decoders first — its hardware decoder dies before any error callback, so the retry above can
+ * never run for it.
  */
 // DefaultRenderersFactory's decoder fallback, MediaCodecSelector and the subtitle styling are marked unstable in
 // Media3: they may change between Media3 versions, which is accepted here (the version is pinned in libs.versions.toml).
@@ -123,6 +125,8 @@ class PlayerActivity : FragmentActivity() {
     private var done = false
     /** The software-decoders-first retry has been used; the next decoder error goes to mpv. */
     private var triedSoftware = false
+    /** The first build uses software decoders first (a 4K video on a phone with no mpv): the hardware decoder dies on it. */
+    private var initialSoftwareFirst = false
     /** The video has played at least briefly: load failures before that are stream problems, not codec problems. */
     private var hasPlayed = false
     /** The one silent stream retry for this video has been used; after that the viewer decides. */
@@ -218,6 +222,7 @@ class PlayerActivity : FragmentActivity() {
         @Suppress("DEPRECATION")
         current = intent.getSerializableExtra(EXTRA_CURRENT) as? Video
         playingFileId = current?.fileId ?: 0
+        initialSoftwareFirst = intent.getBooleanExtra(EXTRA_SOFTWARE_FIRST, false)
         // Recreated (Android ended the player, or "Don't keep activities"): the intent still holds the FIRST video
         // and its resume point, so prefer what was saved — the video playing now, its queue, and where it had got to.
         // Without this a recreated player restarts the first video from its old position.
@@ -235,6 +240,7 @@ class PlayerActivity : FragmentActivity() {
             speed = saved.getFloat(STATE_SPEED, speed)
             preferredHeight = saved.getInt(STATE_HEIGHT, preferredHeight)
             playingFileId = saved.getInt(STATE_FILE_ID, playingFileId)
+            initialSoftwareFirst = saved.getBoolean(STATE_SOFTWARE_FIRST, initialSoftwareFirst)
         }
         // A downloaded copy is played by its content URI; the stream URL always starts with http://127.0.0.1.
         isLocal = url.startsWith("content://")
@@ -243,7 +249,10 @@ class PlayerActivity : FragmentActivity() {
         alignWithTitle(titleView, findViewById(R.id.player_chat))
         styleSubtitles()
 
-        startPlayer(startAtMs, softwareFirst = false)
+        // A decoder error after a software-first start has already tried software: it goes to mpv, not to a
+        // second identical software rebuild.
+        triedSoftware = initialSoftwareFirst
+        startPlayer(startAtMs, softwareFirst = initialSoftwareFirst)
         prefetchNext()
         setUpControls()
         // A phone has no remote: tapping the picture shows or hides the controls, as in any phone
@@ -453,7 +462,7 @@ class PlayerActivity : FragmentActivity() {
 
     /**
      * Builds the player and starts the video at [atMs]. Decoder fallback lets Media3 move on to the next decoder when
-     * one fails to start; [softwareFirst] puts Android's software decoders ahead of the TV's hardware ones, which
+     * one fails to start; [softwareFirst] puts Android's software decoders ahead of the hardware ones, which
      * plays files the hardware decoder rejects (an unusual profile or level), at the cost of more CPU.
      */
     private fun startPlayer(atMs: Long, softwareFirst: Boolean) {
@@ -795,10 +804,12 @@ class PlayerActivity : FragmentActivity() {
     /**
      * Restarts the stream from where it stopped, on a fresh player: retrying on the errored player can fail
      * again with a different error and leave the player. The restart itself never finishes the activity.
+     * A start that began software-first (4K, no mpv) stays software-first: rebuilding it hardware-first
+     * would walk back into the decoder that dies on it.
      */
     private fun retryStream() {
-        triedSoftware = false
-        restartPlayer(player.currentPosition, softwareFirst = false)
+        triedSoftware = initialSoftwareFirst
+        restartPlayer(player.currentPosition, softwareFirst = initialSoftwareFirst)
     }
 
     /** Plays the video again from where it stopped, with the software decoders first. */
@@ -1229,6 +1240,7 @@ class PlayerActivity : FragmentActivity() {
         outState.putFloat(STATE_SPEED, speed)
         outState.putInt(STATE_HEIGHT, preferredHeight)
         outState.putInt(STATE_FILE_ID, playingFileId)
+        outState.putBoolean(STATE_SOFTWARE_FIRST, initialSoftwareFirst)
     }
 
     /** Leaving the player for good (Back, Home, standby): remember where it stopped, then close it. A fold only stops
@@ -1297,6 +1309,7 @@ class PlayerActivity : FragmentActivity() {
         private const val EXTRA_UP_NEXT = "up_next"
         private const val EXTRA_CURRENT = "current"
         private const val EXTRA_PREVIOUS = "previous"
+        private const val EXTRA_SOFTWARE_FIRST = "software_first"
         /** What onSaveInstanceState keeps: the video playing now, its queues, and where it had got to. */
         private const val STATE_POSITION_MS = "position_ms"
         private const val STATE_CURRENT = "current"
@@ -1308,6 +1321,7 @@ class PlayerActivity : FragmentActivity() {
         private const val STATE_SPEED = "speed"
         private const val STATE_HEIGHT = "preferred_height"
         private const val STATE_FILE_ID = "playing_file_id"
+        private const val STATE_SOFTWARE_FIRST = "software_first"
         /** How long a stop may last before the player closes for good (a fold's stop is far shorter). */
         private const val STOP_FINISH_DELAY_MS = 3_000L
         /** How often the event log notes a player still waiting on bytes before the first frame. */
@@ -1353,7 +1367,8 @@ class PlayerActivity : FragmentActivity() {
             chatTitle: String,
             resumeMs: Long,
             upNext: List<Video> = emptyList(),
-            previous: List<Video> = emptyList()
+            previous: List<Video> = emptyList(),
+            softwareFirst: Boolean = false
         ): Intent =
             Intent(context, PlayerActivity::class.java)
                 .putExtra(EXTRA_URL, url)
@@ -1363,6 +1378,7 @@ class PlayerActivity : FragmentActivity() {
                 .putExtra(EXTRA_CURRENT, video)
                 .putExtra(EXTRA_UP_NEXT, ArrayList(upNext))
                 .putExtra(EXTRA_PREVIOUS, ArrayList(previous))
+                .putExtra(EXTRA_SOFTWARE_FIRST, softwareFirst)
 
         /**
          * A video file already on the device (a downloaded copy), played by its content URI — no Telegram

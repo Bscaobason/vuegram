@@ -87,6 +87,7 @@
     <string name="close_player">Đóng</string>
     <string name="player_opening_mpv">Đang mở video này bằng mpv…</string>
     <string name="no_mpv">mpv chưa được cài: phát ở đây thay thế</string>
+    <string name="player_4k_no_mpv">Video 4K: cài mpv để xem mượt nhất</string>
     <string name="menu_remove">Xóa khỏi Xem tiếp</string>
     <string name="menu_cancel">Hủy</string>
 
