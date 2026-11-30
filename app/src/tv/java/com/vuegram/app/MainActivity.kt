@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.vuegram.R
 import com.vuegram.core.AppLanguage
+import com.vuegram.data.diagnostics.SessionMarker
 import com.vuegram.data.stream.TdStreamServer
 import com.vuegram.data.login.Login
 import com.vuegram.presentation.library.LibraryFragment
@@ -136,6 +137,14 @@ class MainActivity : FragmentActivity(), MpvHost {
         }
         exitAskedAt = now
         Toast.makeText(this, R.string.press_back_again, Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onDestroy() {
+        // A clean exit, by Back or by the system finishing this screen: the next start must not
+        // read the session marker as a death. A fold or a rotation recreates without finishing,
+        // so the marker stays, as it should.
+        if (isFinishing) SessionMarker.clear(this)
+        super.onDestroy()
     }
 }
 

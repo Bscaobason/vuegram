@@ -23,6 +23,7 @@ import com.vuegram.R
 import com.vuegram.app.BackHandler
 import com.vuegram.app.shouldDropSavedState
 import com.vuegram.core.AppLanguage
+import com.vuegram.data.diagnostics.SessionMarker
 import com.vuegram.data.login.Login
 import com.vuegram.data.stream.TdStreamServer
 import com.vuegram.presentation.player.MpvHost
@@ -212,6 +213,14 @@ class PhoneMainActivity : FragmentActivity(), MpvHost, PhoneHost {
         }
         exitAskedAt = now
         Toast.makeText(this, R.string.press_back_again, Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onDestroy() {
+        // A clean exit, by Back or by the system finishing this screen: the next start must not
+        // read the session marker as a death. A fold recreates without finishing, so the marker
+        // stays, as it should.
+        if (isFinishing) SessionMarker.clear(this)
+        super.onDestroy()
     }
 
     companion object {
