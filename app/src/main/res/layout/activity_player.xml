@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
 The built-in player: the picture, and an overlay that hides itself. At the top, the channel and the title; at the
-bottom, the progress bar (Left and Right jump through the video, a bubble shows where to), a row of round buttons
-(Down: back 10 s, play/pause, forward 30 s, next, subtitles, audio, speed, sleep timer, named underneath), and below
-them the channel's next videos (Down again). Media controls stay left-to-right in every language.
+bottom, the progress bar (Left and Right jump through the video, a bubble shows where to; on a phone the bar itself
+drags to scrub), a row of round buttons (Down: back 10 s, play/pause, forward 30 s, next, subtitles, audio, speed,
+sleep timer, named underneath), and below them the channel's next videos (Down again). Media controls stay
+left-to-right in every language.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
