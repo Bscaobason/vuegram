@@ -101,4 +101,36 @@ class PlayRouteTest {
         assertEquals(false, Player.isUhd("anything", 0))
         assertEquals(false, Player.isUhd("14k gold", 1080))
     }
+
+    @Test
+    fun menuOffersBothPlayersWhenBothInstalled() {
+        assertEquals(
+            listOf(Player.ExternalPlayer.Mpv, Player.ExternalPlayer.Vlc),
+            Player.externalPlayers(mpvInstalled = true, vlcInstalled = true)
+        )
+    }
+
+    @Test
+    fun menuOffersOnlyMpvWhenVlcMissing() {
+        assertEquals(
+            listOf(Player.ExternalPlayer.Mpv),
+            Player.externalPlayers(mpvInstalled = true, vlcInstalled = false)
+        )
+    }
+
+    @Test
+    fun menuOffersOnlyVlcWhenMpvMissing() {
+        assertEquals(
+            listOf(Player.ExternalPlayer.Vlc),
+            Player.externalPlayers(mpvInstalled = false, vlcInstalled = true)
+        )
+    }
+
+    @Test
+    fun menuOffersNeitherWhenNeitherInstalled() {
+        assertEquals(
+            emptyList<Player.ExternalPlayer>(),
+            Player.externalPlayers(mpvInstalled = false, vlcInstalled = false)
+        )
+    }
 }
