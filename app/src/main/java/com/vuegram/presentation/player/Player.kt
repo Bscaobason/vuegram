@@ -11,6 +11,7 @@ import androidx.activity.result.ActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import com.vuegram.R
 import com.vuegram.data.history.WatchHistory
+import com.vuegram.data.stream.StreamDiagnostics
 import com.vuegram.data.stream.TdStreamServer
 import com.vuegram.domain.model.MediaItem
 import java.util.Locale
@@ -59,6 +60,8 @@ object Player {
                 context.startActivity(PlayerActivity.intent(context, url, light(item), chatTitle, resumeMs, upNext, previous))
             }
         } catch (e: Exception) {
+            // The player could not be opened at all: say so in the log, not just in logcat.
+            StreamDiagnostics.record("could not open the player: ${e.javaClass.simpleName}: ${e.message}")
             Log.e("VueGram", "No player for the stream", e)
             WatchHistory.clearPending()
             Toast.makeText(context, R.string.no_player, Toast.LENGTH_LONG).show()
@@ -71,7 +74,12 @@ object Player {
      * resumes. Returns the stream's URL and the position to start at, or null when the item has no file.
      */
     fun startStream(context: Context, item: MediaItem, chatTitle: String, fromStart: Boolean = false): Pair<String, Long>? {
-        val fileId = item.fileId ?: return null
+        val fileId = item.fileId
+        if (fileId == null) {
+            // A video with no file at all: say so in the log instead of silently not starting.
+            StreamDiagnostics.record("no file for this video (chatId=${item.chatId}, messageId=${item.messageId})")
+            return null
+        }
         val url = TdStreamServer.start(context, fileId)
         val resumeMs = if (fromStart) 0L else WatchHistory.resumePositionMs(item.chatId, item.messageId)
         WatchHistory.setPending(item.chatId, item.messageId, item.title, chatTitle, item.durationSeconds * 1000L)

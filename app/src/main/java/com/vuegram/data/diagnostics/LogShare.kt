@@ -4,7 +4,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.os.Build
 import android.os.Environment
-import android.os.Process
 import android.provider.MediaStore
 import android.util.Log
 import com.vuegram.BuildConfig
@@ -23,8 +22,10 @@ import java.util.Locale
  * no crash reporting service, no automatic upload — the report stays on the device until the viewer shares it.
  *
  * The report holds the app and Android version, the device model and the time, the saved crash report if there
- * is one, and this process's own logcat. Logcat from an app's own process needs no permission; the lines are
- * filtered to this process, so no other app's logs can slip in.
+ * is one, the last stream failure and loopback probe (both kept on disk, so they survive a restart), and this
+ * app's own logcat. Logcat from an app needs no permission; Android already restricts the dump to this app's
+ * own UID, so no other app's logs can slip in — and lines from before a restart are kept, since the failure
+ * usually happened in the previous process.
  */
 object LogShare {
     private const val TAG = "VueGram"
@@ -35,17 +36,14 @@ object LogShare {
     fun fileName(timeMs: Long = System.currentTimeMillis()): String =
         "vuegram-log-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(timeMs))}.txt"
 
-    /** This process's logcat, oldest first, capped so the file stays small. */
+    /** This app's logcat, oldest first, capped so the file stays small. */
     fun collectLogcat(): String = try {
         val process = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "threadtime"))
-        val text = process.inputStream.bufferedReader().readText()
-        // threadtime lines look like "11-29 09:40:22.123  1234  5678 D Tag: message": the pid is the
-        // third whitespace-separated field (header lines have fewer fields and drop out here).
-        val pid = Process.myPid().toString()
-        text.lineSequence()
-            .filter { line -> line.trim().split(Regex("\\s+")).getOrNull(2) == pid }
-            .joinToString("\n")
-            .takeLast(MAX_LOGCAT_CHARS)
+        // Android already restricts an app's logcat dump to its own UID, so there is no pid filter:
+        // after a restart the new process's pid has almost no lines, and the lines around the
+        // failure — from the previous process — would be thrown away.
+        val text = process.inputStream.bufferedReader().readText().takeLast(MAX_LOGCAT_CHARS)
+        if (text.isBlank()) "(no log lines from this app in the log buffer)" else text
     } catch (e: Exception) {
         Log.w(TAG, "could not read logcat", e)
         "(logcat unavailable: ${e.message})"

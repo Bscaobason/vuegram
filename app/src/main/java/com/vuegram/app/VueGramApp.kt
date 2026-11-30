@@ -16,6 +16,7 @@ import com.vuegram.data.library.PinnedChats
 import com.vuegram.data.login.Login
 import com.vuegram.data.settings.AppSettings
 import com.vuegram.data.stream.LoopbackProxy
+import com.vuegram.data.stream.StreamDiagnostics
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
 
@@ -31,6 +32,7 @@ class VueGramApp : Application() {
         LoopbackProxy.install()
         Texts.init(this)
         CrashLog.install(this)
+        StreamDiagnostics.install(this)
         if (BuildConfig.DEBUG) {
             // Debug builds flag disk and network work on the main thread, and leaked resources, in logcat.
             StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build())

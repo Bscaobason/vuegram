@@ -132,6 +132,9 @@ object TdStreamServer {
         // instead of before it. The probe must never be able to break playback again, so a
         // failure of any kind is recorded as a probe failure, never thrown.
         val port = socket.localPort
+        // A trace that start() ran, written before the async probe: if the app dies in the moments
+        // after start(), the log still shows the stream was started and the probe never answered.
+        StreamDiagnostics.recordProbe("port=$port probe=pending")
         try {
             probePool.execute { StreamDiagnostics.recordProbe("port=$port probe=${probe(port)}") }
         } catch (e: Exception) {
