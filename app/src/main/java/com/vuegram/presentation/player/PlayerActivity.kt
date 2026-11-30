@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.BidiFormatter
 import android.util.Log
 import android.view.KeyEvent
@@ -48,6 +49,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.vuegram.R
 import com.vuegram.core.AppLanguage
 import com.vuegram.core.tdlib.client.TdLibClient
+import com.vuegram.data.diagnostics.EventLog
 import com.vuegram.data.library.ChannelSubtitles
 import com.vuegram.data.library.SubtitleFile
 import com.vuegram.data.history.WatchHistory
@@ -125,12 +127,25 @@ class PlayerActivity : FragmentActivity() {
     private var hasPlayed = false
     /** The one silent stream retry for this video has been used; after that the viewer decides. */
     private var streamAutoRetried = false
-    /** A player error has been seen for the video playing; cleared when another video starts. */
-    private var errorSeen = false
-    /** ...and a failure for it is on record (in memory and on disk); cleared with errorSeen. */
+    /** A failure for the video playing is on record (in memory and on disk); cleared when another video starts. */
     private var errorRecorded = false
     /** The silent stream retry waiting to run; cancelled when another video starts or the player closes. */
     private var pendingStreamRetry: Runnable? = null
+    /** When the player started waiting on bytes before the first frame (elapsedRealtime); 0 when it is not waiting. */
+    private var bufferingSinceMs = 0L
+    /** The wait before the first frame has been noted once for this video; the heartbeat keeps it fresh. */
+    private var bufferingNoted = false
+    /** While the player waits on bytes before the first frame, a line in the event log every 10 s. */
+    private val bufferingHeartbeat = Runnable {
+        if (done || isFinishing || isDestroyed || hasPlayed) return@Runnable
+        if (!::player.isInitialized || player.playbackState != Media3Player.STATE_BUFFERING) return@Runnable
+        val waitedS = (SystemClock.elapsedRealtime() - bufferingSinceMs) / 1000
+        EventLog.event(
+            "still buffering ${waitedS}s before first frame; file=$playingFileId; " +
+                "buffered=${player.bufferedPosition}ms; TDLib=${TdLibClient.connection}"
+        )
+        handler.postDelayed(bufferingHeartbeat, BUFFERING_HEARTBEAT_MS)
+    }
     /** A file already on the device (a downloaded copy): no Telegram stream to retry. */
     private var isLocal = false
 
@@ -474,11 +489,20 @@ class PlayerActivity : FragmentActivity() {
         player.addListener(object : Media3Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 buffering.visibility = if (state == Media3Player.STATE_BUFFERING) View.VISIBLE else View.GONE
+                if (state == Media3Player.STATE_BUFFERING) onBuffering()
+                else handler.removeCallbacks(bufferingHeartbeat)
                 if (state == Media3Player.STATE_ENDED) onEnded()
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (isPlaying) hasPlayed = true
+                if (isPlaying) {
+                    if (!hasPlayed) {
+                        // The first frame: the wait is over, so the heartbeat stops.
+                        EventLog.event("first frame playing; file=$playingFileId; at ${player.currentPosition}ms")
+                        handler.removeCallbacks(bufferingHeartbeat)
+                    }
+                    hasPlayed = true
+                }
                 playIcon.setImageResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
                 playButton.contentDescription = getString(if (isPlaying) R.string.player_pause else R.string.player_play)
                 if (playButton.hasFocus()) controlLabel.text = labelOf(R.id.control_play)
@@ -491,7 +515,6 @@ class PlayerActivity : FragmentActivity() {
 
             override fun onPlayerError(error: PlaybackException) {
                 Log.w(TAG, "ExoPlayer cannot play this video: ${error.errorCodeName}", error)
-                errorSeen = true
                 // For Settings › Send log: every player error is recorded, not just stream ones — a
                 // decoder error that ends in mpv (or in leaving) used to vanish without a trace.
                 StreamDiagnostics.record(
@@ -526,6 +549,9 @@ class PlayerActivity : FragmentActivity() {
     private fun load(atMs: Long) {
         val token = ++loadToken
         hasPlayed = false
+        bufferingNoted = false
+        bufferingSinceMs = 0L
+        handler.removeCallbacks(bufferingHeartbeat)
         sideSubtitles = emptyList()
         player.setMediaItem(mediaItem())
         if (atMs > 0) player.seekTo(atMs)
@@ -543,6 +569,26 @@ class PlayerActivity : FragmentActivity() {
                 Toast.makeText(this, R.string.player_channel_subtitles, Toast.LENGTH_SHORT).show()
             }
         }
+    }
+
+    /**
+     * The player is waiting on bytes before the first frame: note it once for this video, then keep
+     * a heartbeat while it waits. A slow connection trickles bytes, so the 30 s read timeout never
+     * fires and no error is ever recorded — without this, a player that spins forever and is then
+     * closed leaves nothing behind but a spinner the log never saw.
+     */
+    private fun onBuffering() {
+        if (hasPlayed || done || isFinishing || isDestroyed) return
+        if (!bufferingNoted) {
+            bufferingNoted = true
+            bufferingSinceMs = SystemClock.elapsedRealtime()
+            val line = "buffering before first frame; file=$playingFileId; " +
+                "TDLib=${TdLibClient.connection}; fastStreaming=${AppSettings.fastStreaming}"
+            StreamDiagnostics.record(line)
+            EventLog.event(line)
+        }
+        handler.removeCallbacks(bufferingHeartbeat)
+        handler.postDelayed(bufferingHeartbeat, BUFFERING_HEARTBEAT_MS)
     }
 
     /**
@@ -575,6 +621,12 @@ class PlayerActivity : FragmentActivity() {
     private fun onEnded() {
         // Ended without ever playing: the stream delivered nothing usable, so this is a load failure, not a watched video.
         if (!hasPlayed) {
+            // An end before the first frame used to run the silent retry and then the dialog
+            // without a word on record; the log now says the video ended with nothing played.
+            val line = "video ended before playing (nothing usable arrived); file=$playingFileId; " +
+                "autoRetried=$streamAutoRetried; serverProbe=${StreamDiagnostics.lastServerProbe}"
+            StreamDiagnostics.record(line)
+            EventLog.event(line)
             onStreamError()
             return
         }
@@ -670,7 +722,6 @@ class PlayerActivity : FragmentActivity() {
         alignWithTitle(titleView, findViewById(R.id.player_chat))
         done = false
         triedSoftware = false
-        errorSeen = false
         errorRecorded = false
         refreshQueue()
         load(resumeMs)
@@ -705,12 +756,17 @@ class PlayerActivity : FragmentActivity() {
         if (done || isFinishing || isDestroyed) return
         if (isLocal) {
             // A file already on the device: there is no stream to retry, and Telegram is not involved.
+            // Closing here used to leave nothing on record, like every other silent close.
+            val line = "local file cannot play, closing; file=$playingFileId"
+            StreamDiagnostics.record(line)
+            EventLog.event(line)
             Toast.makeText(this, R.string.player_local_cannot_play, Toast.LENGTH_LONG).show()
             finish()
             return
         }
         if (!streamAutoRetried) {
             streamAutoRetried = true
+            EventLog.event("stream error: silent retry in ${STREAM_RETRY_DELAY_MS}ms; file=$playingFileId")
             val retry = Runnable {
                 pendingStreamRetry = null
                 if (done || isFinishing || isDestroyed) return@Runnable
@@ -720,6 +776,7 @@ class PlayerActivity : FragmentActivity() {
             handler.postDelayed(retry, STREAM_RETRY_DELAY_MS)
             return
         }
+        EventLog.event("stream error: showing dialog; file=$playingFileId")
         showStreamError()
     }
 
@@ -1205,13 +1262,19 @@ class PlayerActivity : FragmentActivity() {
             done = true
             WatchHistory.finishPending(player.currentPosition, player.duration.takeIf { it > 0 })
         }
-        // Safety net: the player saw an error and is closing without a failure on record — the error
-        // path that skipped the record is a bug, but the log must still say the player died after one.
-        if (isFinishing && errorSeen && !errorRecorded) {
-            StreamDiagnostics.record(
-                "player exited after error (no failure was recorded); file=$playingFileId; " +
-                    "hasPlayed=$hasPlayed; triedSoftware=$triedSoftware"
-            )
+        // Safety net: the player is closing without ever playing and with nothing on record — a
+        // silent close (a stop, a fold, a finish with no error) used to vanish without a trace,
+        // and the log never said which video or how long it waited. The old net checked for an
+        // error seen but not recorded, which can never happen (every error path records), so it
+        // never fired; this one checks for the close itself. A viewer who just backs out at once
+        // lands here too, with no buffering seen — the wait says which one it was.
+        if (isFinishing && !hasPlayed && !errorRecorded) {
+            val waitedS = if (bufferingSinceMs > 0) (SystemClock.elapsedRealtime() - bufferingSinceMs) / 1000 else -1
+            val bufferedMs = if (::player.isInitialized) "${player.bufferedPosition}ms" else "?"
+            val line = "player closed without ever playing; file=$playingFileId; buffered=$bufferedMs; " +
+                "buffering=${if (waitedS >= 0) "${waitedS}s" else "not seen"}; TDLib=${TdLibClient.connection}"
+            StreamDiagnostics.record(line)
+            EventLog.event(line)
         }
         handler.removeCallbacksAndMessages(null)
         player.release()
@@ -1247,6 +1310,8 @@ class PlayerActivity : FragmentActivity() {
         private const val STATE_FILE_ID = "playing_file_id"
         /** How long a stop may last before the player closes for good (a fold's stop is far shorter). */
         private const val STOP_FINISH_DELAY_MS = 3_000L
+        /** How often the event log notes a player still waiting on bytes before the first frame. */
+        private const val BUFFERING_HEARTBEAT_MS = 10_000L
         /** How long the one silent stream retry waits, so a transient drop has a moment to clear. */
         private const val STREAM_RETRY_DELAY_MS = 1_500L
         /** The stream server is on this device, so a stalled read means Telegram is still downloading, not a dead server. */

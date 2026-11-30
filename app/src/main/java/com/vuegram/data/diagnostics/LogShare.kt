@@ -43,11 +43,25 @@ object LogShare {
         // after a restart the new process's pid has almost no lines, and the lines around the
         // failure — from the previous process — would be thrown away.
         val text = process.inputStream.bufferedReader().readText().takeLast(MAX_LOGCAT_CHARS)
-        if (text.isBlank()) "(no log lines from this app in the log buffer)" else text
+        sanitizeLogcat(text)
     } catch (e: Exception) {
         Log.w(TAG, "could not read logcat", e)
         "(logcat unavailable: ${e.message})"
     }
+
+    /**
+     * What Send log shows for a logcat dump: the dump itself when it holds readable lines, else an
+     * explicit note. Some devices return a single unreadable line instead of log lines (this Honor
+     * phone: one "(HKS)<hex>" line), which used to look like the log had content when it had none.
+     */
+    fun sanitizeLogcat(text: String): String {
+        if (text.isBlank()) return "(no log lines from this app in the log buffer)"
+        val readable = text.lineSequence().any { LOGCAT_LINE.matches(it) }
+        return if (readable) text else "(no readable log lines on this device)"
+    }
+
+    /** A real logcat line in threadtime format ("11-30 09:48:19.123  1234  1234 D Tag : ..."). */
+    private val LOGCAT_LINE = Regex("^\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d{3} .*")
 
     /** The whole report: header, the saved crash report if any, then this process's logcat. */
     fun buildReport(context: Context, logcat: String): String = buildString {
@@ -70,6 +84,9 @@ object LogShare {
             appendLine(probe)
             appendLine()
         }
+        appendLine("=== App event log ===")
+        appendLine(EventLog.read(context) ?: "(no app events recorded yet)")
+        appendLine()
         appendLine("=== Logcat (this app only) ===")
         append(logcat)
     }
