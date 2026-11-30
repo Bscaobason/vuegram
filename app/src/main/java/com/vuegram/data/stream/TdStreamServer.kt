@@ -524,8 +524,7 @@ object TdStreamServer {
         // moment too early comes back empty. Three instant retries all failed within milliseconds,
         // so wait briefly between attempts and let the bytes arrive; a download that is really dead
         // still fails after a few seconds, not after a whole download timeout.
-        var attempt = 0
-        while (true) {
+        for (attempt in 0..3) {
             if (fileId != currentFileId) throw IOException("the video was released")
             val download = call(TdApi.DownloadFile(fileId, PRIORITY, offset, count, true), DOWNLOAD_TIMEOUT_S)
             if (fileId != currentFileId) throw IOException("the video was released")
@@ -546,8 +545,8 @@ object TdStreamServer {
                 Thread.currentThread().interrupt()
                 throw IOException("could not read $count bytes at $offset")
             }
-            attempt++
         }
+        throw IOException("could not read $count bytes at $offset")
     }
 
     /** The wait before retrying an empty read, by attempt (0 first); null when out of retries. */
