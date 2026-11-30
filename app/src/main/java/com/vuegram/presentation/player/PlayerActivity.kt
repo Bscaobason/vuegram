@@ -136,7 +136,7 @@ class PlayerActivity : FragmentActivity() {
     /** The wait before the first frame has been noted once for this video; the heartbeat keeps it fresh. */
     private var bufferingNoted = false
     /** While the player waits on bytes before the first frame, a line in the event log every 10 s. */
-    private val bufferingHeartbeat = Runnable {
+    private val bufferingHeartbeat: Runnable = Runnable {
         if (done || isFinishing || isDestroyed || hasPlayed) return@Runnable
         if (!::player.isInitialized || player.playbackState != Media3Player.STATE_BUFFERING) return@Runnable
         val waitedS = (SystemClock.elapsedRealtime() - bufferingSinceMs) / 1000
