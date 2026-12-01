@@ -83,6 +83,46 @@ object Player {
     /** An external player the long-press menu can offer. */
     enum class ExternalPlayer { Mpv, Vlc }
 
+    /** An external player that has the screen right now, if one does. */
+    enum class ExternalKind { Mpv, Vlc }
+
+    /**
+     * Which external player is playing, if one is: set just before the launch, cleared when it
+     * returns (or the launch fails). The launcher activity must not release the stream while
+     * this is set — releasing it while mpv is still playing kills mpv's stream, which is what
+     * the 1.4.2 log showed (404s on the loopback server while the player was still buffering).
+     * The release waits for mpv's result callback instead; VLC has no callback, so its return
+     * releases on resume.
+     */
+    @Volatile
+    var externalKind: ExternalKind? = null
+        private set
+
+    /** An external player has just been opened for [kind]: the stream stays up while it plays. */
+    fun beginExternal(kind: ExternalKind) {
+        externalKind = kind
+    }
+
+    /** No external player is playing any more: the stream may be released again. */
+    fun clearExternal() {
+        externalKind = null
+    }
+
+    /**
+     * True when mpv actually played the video: it closed with a position or a duration. With
+     * neither, mpv never played the stream (it failed to open it) — nothing is recorded, so a
+     * video is never marked watched by mistake.
+     */
+    fun resultPlayed(resultCode: Int, positionMs: Long?, durationMs: Long?): Boolean =
+        resultCode == Activity.RESULT_OK && (positionMs != null || durationMs != null)
+
+    /**
+     * mpv closed without playing, and the built-in player had not played either: closing the
+     * player now would vanish without a trace (1.4.2, file=2253) — the built-in player must
+     * take over instead, retrying the stream or showing the error dialog.
+     */
+    fun shouldResumeBuiltIn(mpvPlayed: Boolean, hasPlayed: Boolean): Boolean = !mpvPlayed && !hasPlayed
+
     /**
      * The external players the long-press menu offers, in order: mpv first, then VLC — each only when
      * installed, so the menu never offers a player that is not there.
@@ -137,8 +177,14 @@ object Player {
                 val mpv = mpvIntent(context, url, item.title, resumeMs)
                 if (mpv != null) {
                     if (route == PlayRoute.Mpv) {
-                        EventLog.event("4K video, opening in mpv; file=${item.fileId}; height=$height")
+                        EventLog.event("4K video, opening in mpv; file=${item.fileId}; height=$height; keepAliveForeground=${StreamKeepAliveService.isForeground}")
+                    } else {
+                        EventLog.event("opening in mpv from the menu; file=${item.fileId}; keepAliveForeground=${StreamKeepAliveService.isForeground}")
                     }
+                    // mpv is about to have the screen: mark the session before the launch, so the
+                    // launcher activity's onResume (which runs when mpv returns) does not release
+                    // the stream mpv is still playing.
+                    beginExternal(ExternalKind.Mpv)
                     launcher.launch(mpv)
                     return
                 }
@@ -151,10 +197,11 @@ object Player {
                 val vlc = vlcIntent(context, url, item.title, resumeMs)
                 if (vlc != null) {
                     if (route == PlayRoute.Vlc) {
-                        EventLog.event("4K video, opening in VLC; file=${item.fileId}; height=$height")
+                        EventLog.event("4K video, opening in VLC; file=${item.fileId}; height=$height; keepAliveForeground=${StreamKeepAliveService.isForeground}")
                     } else {
-                        EventLog.event("opening in VLC from the menu; file=${item.fileId}; height=$height")
+                        EventLog.event("opening in VLC from the menu; file=${item.fileId}; keepAliveForeground=${StreamKeepAliveService.isForeground}")
                     }
+                    beginExternal(ExternalKind.Vlc)
                     // VLC reports no position when it closes, so it is started, not launched for
                     // a result: the pending resume entry is left alone instead of being cleared
                     // as "gave up before playing".
@@ -178,6 +225,7 @@ object Player {
             StreamDiagnostics.record("could not open the player: ${e.javaClass.simpleName}: ${e.message}")
             Log.e("VueGram", "No player for the stream", e)
             WatchHistory.clearPending()
+            clearExternal()
             Toast.makeText(context, R.string.no_player, Toast.LENGTH_LONG).show()
             TdStreamServer.release(context)
         }
@@ -252,21 +300,17 @@ object Player {
     /**
      * mpv has closed. Back or Home report a position (and the duration); the end of the video reports a duration but
      * no position, so it was watched. With neither, mpv never played the stream (it failed to open it): nothing is
-     * recorded, so a video is never marked watched by mistake.
+     * recorded, so a video is never marked watched by mistake. Returns whether mpv actually played.
      */
-    fun onResult(result: ActivityResult) {
+    fun onResult(result: ActivityResult): Boolean {
         val data = result.data
-        if (result.resultCode != Activity.RESULT_OK) {
-            WatchHistory.clearPending()
-            return
-        }
-        val position = data?.takeIf { it.hasExtra("position") }?.getIntExtra("position", 0)?.toLong()
-        val duration = data?.takeIf { it.hasExtra("duration") }?.getIntExtra("duration", 0)?.toLong()?.takeIf { it > 0 }
-        if (position == null && duration == null) {
-            WatchHistory.clearPending()
-            return
-        }
-        WatchHistory.finishPending(position, duration)
+        val position = data?.takeIf { result.resultCode == Activity.RESULT_OK && it.hasExtra("position") }
+            ?.getIntExtra("position", 0)?.toLong()
+        val duration = data?.takeIf { result.resultCode == Activity.RESULT_OK && it.hasExtra("duration") }
+            ?.getIntExtra("duration", 0)?.toLong()?.takeIf { it > 0 }
+        val played = resultPlayed(result.resultCode, position, duration)
+        if (played) WatchHistory.finishPending(position, duration) else WatchHistory.clearPending()
+        return played
     }
 
     fun formatClock(ms: Long): String {

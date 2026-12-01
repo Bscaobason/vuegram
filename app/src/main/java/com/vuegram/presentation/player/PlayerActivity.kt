@@ -137,6 +137,8 @@ class PlayerActivity : FragmentActivity() {
     private var streamAutoRetried = false
     /** A failure for the video playing is on record (in memory and on disk); cleared when another video starts. */
     private var errorRecorded = false
+    /** Why the player is closing, when a finish path said so — so the log never again has to guess. */
+    private var closeReason: String? = null
     /** The silent stream retry waiting to run; cancelled when another video starts or the player closes. */
     private var pendingStreamRetry: Runnable? = null
     /** When the player started waiting on bytes before the first frame (elapsedRealtime); 0 when it is not waiting. */
@@ -184,7 +186,42 @@ class PlayerActivity : FragmentActivity() {
     private var sleepMinutes = 0
 
     private val mpvLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        Player.onResult(result)
+        val played = Player.onResult(result)
+        Player.clearExternal()
+        if (Player.shouldResumeBuiltIn(played, hasPlayed)) {
+            // mpv opened but never played — and the built-in player had not played either.
+            // Closing here used to vanish without a trace (1.4.2, file=2253: "player closed
+            // without ever playing" with no error before it): fall back to the built-in player
+            // instead, which retries the stream once, then shows the error dialog.
+            done = false
+            // Any retry still waiting from an earlier stream error for this video must not
+            // fire after this one: two restarts at once would rebuild the player twice.
+            pendingStreamRetry?.let { handler.removeCallbacks(it) }
+            pendingStreamRetry = null
+            EventLog.event("mpv returned without playing; file=$playingFileId; falling back to built-in player")
+            onStreamError()
+            return@registerForActivityResult
+        }
+        finishPlayer("mpv returned; played=$played")
+    }
+
+    /**
+     * Closes the player, always saying why: a player that vanishes without a trace leaves the
+     * next log guessing. The reason goes to the event log on every close, and to the stream
+     * diagnostics when the video never played — a close before the first frame is a failure
+     * record, and it marks [errorRecorded] so the onDestroy net does not repeat it. This does
+     * not touch [done] or the resume position: paths that need those (the delayed close, the
+     * end of a video) keep their own logic and only swap their finish for this.
+     */
+    private fun finishPlayer(reason: String) {
+        if (isFinishing || isDestroyed) return
+        closeReason = reason
+        val line = "player closing; file=$playingFileId; hasPlayed=$hasPlayed; reason=$reason"
+        EventLog.event(line)
+        if (!hasPlayed) {
+            StreamDiagnostics.record(line)
+            errorRecorded = true
+        }
         finish()
     }
 
@@ -651,7 +688,7 @@ class PlayerActivity : FragmentActivity() {
         WatchHistory.finishPending(null, player.duration.takeIf { it > 0 })
         val next = queue.firstOrNull()
         if (next == null || sleepAtEnd || !AppSettings.playNext) {
-            finish()
+            finishPlayer("video ended, no next video")
             return
         }
         upNextTitle.text = next.title
@@ -678,7 +715,7 @@ class PlayerActivity : FragmentActivity() {
     /** The next video in this same player; the one ending becomes Previous's first. */
     private fun playNext() {
         clearWaiting()
-        val next = queue.removeFirstOrNull() ?: return finish()
+        val next = queue.removeFirstOrNull() ?: return finishPlayer("up next queue empty")
         current?.let(previous::addFirst)
         start(next)
     }
@@ -726,7 +763,7 @@ class PlayerActivity : FragmentActivity() {
             null
         }
         val streamed = quality?.let { video.copy(fileId = it.fileId) } ?: video
-        val (nextUrl, resumeMs) = Player.startStream(this, streamed, chatTitle) ?: return finish()
+        val (nextUrl, resumeMs) = Player.startStream(this, streamed, chatTitle) ?: return finishPlayer("no file for video")
         current = video
         playingFileId = streamed.fileId ?: 0
         url = nextUrl
@@ -756,7 +793,7 @@ class PlayerActivity : FragmentActivity() {
         countdown = -1
         upNextBack.isEnabled = false
         handler.removeCallbacks(countdownTick)
-        finish()
+        finishPlayer("up next cancelled")
     }
 
     /** Input/output errors (codes 2000-2999): the stream from TdStreamServer broke, not the file's format. */
@@ -775,7 +812,7 @@ class PlayerActivity : FragmentActivity() {
             StreamDiagnostics.record(line)
             EventLog.event(line)
             Toast.makeText(this, R.string.player_local_cannot_play, Toast.LENGTH_LONG).show()
-            finish()
+            finishPlayer("local file cannot play")
             return
         }
         if (!streamAutoRetried) {
@@ -802,7 +839,7 @@ class PlayerActivity : FragmentActivity() {
             .setMessage(R.string.error_network)
             .setCancelable(false)
             .setPositiveButton(R.string.action_retry) { _, _ -> retryStream() }
-            .setNegativeButton(R.string.close_player) { _, _ -> finish() }
+            .setNegativeButton(R.string.close_player) { _, _ -> finishPlayer("closed from stream error dialog") }
             .show()
     }
 
@@ -1028,7 +1065,7 @@ class PlayerActivity : FragmentActivity() {
     /** Sleep timer: pause, remember the position (onStop records it), and close. */
     private val sleep = Runnable {
         player.pause()
-        finish()
+        finishPlayer("sleep timer")
     }
 
     // ---- Overlay and keys -------------------------------------------------------------------------------------------
@@ -1240,6 +1277,11 @@ class PlayerActivity : FragmentActivity() {
             // server) alive, started before the launch, while the main thread is still free.
             StreamKeepAliveService.start(this)
             Toast.makeText(this, R.string.player_opening_mpv, Toast.LENGTH_SHORT).show()
+            // Say so in the log, with the keep-alive state: the hand-off used to leave no trace,
+            // so a player that closed right after it could not be told apart from one that
+            // never handed off at all.
+            EventLog.event("decoder error, opening in mpv; file=$playingFileId; hasPlayed=$hasPlayed; keepAliveForeground=${StreamKeepAliveService.isForeground}")
+            Player.beginExternal(Player.ExternalKind.Mpv)
             mpvLauncher.launch(mpv)
             return
         }
@@ -1249,6 +1291,8 @@ class PlayerActivity : FragmentActivity() {
             player.stop()
             StreamKeepAliveService.start(this)
             Toast.makeText(this, R.string.player_opening_vlc, Toast.LENGTH_SHORT).show()
+            EventLog.event("decoder error, opening in VLC; file=$playingFileId; hasPlayed=$hasPlayed; keepAliveForeground=${StreamKeepAliveService.isForeground}")
+            Player.beginExternal(Player.ExternalKind.Vlc)
             // VLC reports no position when it closes, so it is started, not launched for a result:
             // the pending resume entry is left alone instead of being cleared as "gave up".
             startActivity(vlc)
@@ -1265,7 +1309,7 @@ class PlayerActivity : FragmentActivity() {
         Toast.makeText(this, R.string.player_cannot_play, Toast.LENGTH_LONG).show()
         done = true
         WatchHistory.clearPending()
-        finish()
+        finishPlayer("no external player")
     }
 
     /**
@@ -1296,7 +1340,7 @@ class PlayerActivity : FragmentActivity() {
         if (::player.isInitialized) {
             WatchHistory.finishPending(player.currentPosition, player.duration.takeIf { it > 0 })
         }
-        finish()
+        finishPlayer("stopped in background")
     }
 
     override fun onStart() {
@@ -1329,7 +1373,8 @@ class PlayerActivity : FragmentActivity() {
             val waitedS = if (bufferingSinceMs > 0) (SystemClock.elapsedRealtime() - bufferingSinceMs) / 1000 else -1
             val bufferedMs = if (::player.isInitialized) "${player.bufferedPosition}ms" else "?"
             val line = "player closed without ever playing; file=$playingFileId; buffered=$bufferedMs; " +
-                "buffering=${if (waitedS >= 0) "${waitedS}s" else "not seen"}; TDLib=${TdLibClient.connection}"
+                "buffering=${if (waitedS >= 0) "${waitedS}s" else "not seen"}; " +
+                "reason=${closeReason ?: "none recorded"}; TDLib=${TdLibClient.connection}"
             StreamDiagnostics.record(line)
             EventLog.event(line)
         }
