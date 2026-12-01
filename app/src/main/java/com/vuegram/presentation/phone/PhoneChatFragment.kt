@@ -431,13 +431,14 @@ class PhoneChatFragment : Fragment(R.layout.fragment_phone_chat), BackHandler {
             .commit()
     }
 
-    /** Long press on a video: play it in mpv or VLC (each only when installed), from the start, or change
-     * whether it counts as watched. A video already downloaded also offers to delete the exported copy. */
+    /** Long press on a video: play it in mpv (only when installed) or VLC (always offered — without VLC
+     * installed the tap opens its Play Store page), from the start, or change whether it counts as
+     * watched. A video already downloaded also offers to delete the exported copy. */
     private fun showVideoMenu(item: MediaItem) {
         val main = activity as? MpvHost ?: return
         val watched = WatchHistory.get(item.chatId, item.messageId)?.watched == true
         val actions = mutableListOf<Pair<String, () -> Unit>>()
-        for (player in Player.externalPlayers(Player.hasMpv(requireContext()), Player.hasVlc(requireContext()))) {
+        for (player in Player.externalPlayers(Player.hasMpv(requireContext()))) {
             when (player) {
                 Player.ExternalPlayer.Mpv -> actions += getString(R.string.menu_play_mpv) to {
                     Player.play(requireContext(), main.playerLauncher, item, titleOf(item), useMpv = true)

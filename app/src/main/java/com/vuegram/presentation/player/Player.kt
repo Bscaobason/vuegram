@@ -16,6 +16,8 @@ import com.vuegram.data.stream.StreamDiagnostics
 import com.vuegram.data.stream.StreamKeepAliveService
 import com.vuegram.data.stream.TdStreamServer
 import com.vuegram.domain.model.MediaItem
+import com.vuegram.presentation.phone.DownloadedFile
+import com.vuegram.presentation.phone.DownloadedFiles
 import java.util.Locale
 
 /**
@@ -28,6 +30,10 @@ import java.util.Locale
  * they die on it before any error callback, so no retry can save it. It opens in mpv when installed, else in
  * VLC when installed (VLC is on Google Play for the TV, mpv is not), else the built-in player starts with
  * Android's software decoders first. The 1080p copy stays a manual Quality-menu choice only.
+ *
+ * A video already downloaded for offline viewing opens from the downloaded copy instead of the
+ * stream (1.4.4), in the same player the route would have used — the downloaded videos are the
+ * ones the stream struggles with, so a tap on one must never stream again.
  *
  * The keep-alive service runs only while an external player has the screen: the built-in player keeps this
  * process in the foreground by itself, and starting the service for it crashed the slow TV — the service's
@@ -124,18 +130,39 @@ object Player {
     fun shouldResumeBuiltIn(mpvPlayed: Boolean, hasPlayed: Boolean): Boolean = !mpvPlayed && !hasPlayed
 
     /**
-     * The external players the long-press menu offers, in order: mpv first, then VLC — each only when
-     * installed, so the menu never offers a player that is not there.
+     * The external players the long-press menu offers, in order: mpv first, then VLC. mpv is
+     * offered only when installed — it is not on Google Play for the TV, so there is nowhere
+     * to send a viewer to install it. VLC is always offered: it is on Google Play, so a tap
+     * without it installed opens its store page instead of playing (see [vlcAction]).
      */
-    fun externalPlayers(mpvInstalled: Boolean, vlcInstalled: Boolean): List<ExternalPlayer> =
+    fun externalPlayers(mpvInstalled: Boolean): List<ExternalPlayer> =
         buildList {
             if (mpvInstalled) add(ExternalPlayer.Mpv)
-            if (vlcInstalled) add(ExternalPlayer.Vlc)
+            add(ExternalPlayer.Vlc)
         }
+
+    /** What an explicit "play in VLC" tap does. */
+    enum class VlcAction { Play, Install }
+
+    /**
+     * Play when VLC is installed; open its Play Store page when it is not, so the viewer can
+     * install it. Only an explicit tap takes the install path — the automatic 4K fallback
+     * never does, it falls through to the built-in player, as before.
+     */
+    fun vlcAction(vlcInstalled: Boolean): VlcAction =
+        if (vlcInstalled) VlcAction.Play else VlcAction.Install
+
+    /** VLC on Google Play: the Play Store app when there is one, else the web page. */
+    fun vlcStoreIntent(context: Context): Intent {
+        val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$VLC"))
+        if (market.resolveActivity(context.packageManager) != null) return market
+        return Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$VLC"))
+    }
 
     /**
      * [fromStart] ignores the saved position; [useMpv] opens mpv instead of the built-in player;
-     * [useVlc] opens VLC instead of the built-in player. [launcher] receives mpv's result (MpvHost.playerLauncher).
+     * [useVlc] opens VLC instead of the built-in player, or its Play Store page when VLC is not
+     * installed (the menu always offers VLC). [launcher] receives mpv's result (MpvHost.playerLauncher).
      */
     fun play(
         context: Context,
@@ -162,6 +189,25 @@ object Player {
         lastPlayAt = now
         val height = item.videoHeight
         EventLog.event("play tap; file=${item.fileId}; chatId=${item.chatId}, messageId=${item.messageId}; useMpv=$useMpv; useVlc=$useVlc; height=$height")
+        if (useVlc && vlcAction(hasVlc(context)) == VlcAction.Install) {
+            // The menu always offers VLC, so this tap is a request to install it — not a
+            // request to play here instead. Nothing is played and no stream is started.
+            EventLog.event(
+                "VLC is not installed, opening its Play Store page; file=${item.fileId}; " +
+                    "chatId=${item.chatId}, messageId=${item.messageId}"
+            )
+            Toast.makeText(context, R.string.player_vlc_not_installed, Toast.LENGTH_LONG).show()
+            context.startActivity(vlcStoreIntent(context))
+            return
+        }
+        // A copy already downloaded for offline viewing plays instead of the stream: the
+        // downloaded videos are the ones the stream struggles with (1.4.3: heavy videos still
+        // close the built-in player, while the downloaded copy plays). No stream is started.
+        val local = DownloadedFiles.findFor(context, item)
+        if (local != null) {
+            playLocal(context, launcher, item, local, useMpv, useVlc, height)
+            return
+        }
         val route = routeFor(height, hasMpv(context), item.title, hasVlc(context))
         if (route == PlayRoute.Mpv || route == PlayRoute.Vlc || useMpv || useVlc) {
             // An external player is about to have the screen, so the process needs the keep-alive
@@ -232,6 +278,70 @@ object Player {
     }
 
     /**
+     * The downloaded copy, played instead of the stream: the built-in player opens it by its
+     * content URI (as the Downloads screens do), and an external player gets the local file
+     * instead of the loopback stream URL. No stream is started, so the built-in player needs
+     * no keep-alive service; an external player still gets the service first, as on the stream
+     * path, so the process stays up while it has the screen. No resume point or history entry,
+     * as for a copy opened from Downloads — the local copy always starts from the beginning.
+     */
+    private fun playLocal(
+        context: Context,
+        launcher: ActivityResultLauncher<Intent>,
+        item: MediaItem,
+        local: DownloadedFile,
+        useMpv: Boolean,
+        useVlc: Boolean,
+        height: Int
+    ) {
+        val route = routeFor(height, hasMpv(context), item.title, hasVlc(context))
+        if (route == PlayRoute.Mpv || route == PlayRoute.Vlc || useMpv || useVlc) {
+            // As on the stream path: started at tap time, before the launch, while the main
+            // thread is still free.
+            StreamKeepAliveService.start(context)
+        }
+        val openInMpv = useMpv || route == PlayRoute.Mpv
+        if (openInMpv) {
+            val mpv = mpvIntent(context, local.uri.toString(), item.title, 0L)
+            if (mpv != null) {
+                EventLog.event(
+                    "playing local copy in mpv; file=${item.fileId}; chatId=${item.chatId}, " +
+                        "messageId=${item.messageId}; keepAliveForeground=${StreamKeepAliveService.isForeground}"
+                )
+                // mpv is about to have the screen: mark the session before the launch, so the
+                // launcher activity's onResume does not release anything while mpv is playing.
+                beginExternal(ExternalKind.Mpv)
+                launcher.launch(mpv)
+                return
+            }
+            // Asked for mpv and it is not installed: play here instead, as before.
+            Toast.makeText(context, R.string.no_mpv, Toast.LENGTH_LONG).show()
+        }
+        val openInVlc = useVlc || route == PlayRoute.Vlc
+        if (openInVlc) {
+            val vlc = vlcIntent(context, local.uri.toString(), item.title, 0L)
+            if (vlc != null) {
+                EventLog.event(
+                    "playing local copy in VLC; file=${item.fileId}; chatId=${item.chatId}, " +
+                        "messageId=${item.messageId}; keepAliveForeground=${StreamKeepAliveService.isForeground}"
+                )
+                beginExternal(ExternalKind.Vlc)
+                // VLC reports no position when it closes, so it is started, not launched for
+                // a result, as on the stream path.
+                context.startActivity(vlc)
+                return
+            }
+            // VLC vanished between the check and the launch: fall through to the built-in
+            // player, as on the stream path.
+        }
+        EventLog.event(
+            "playing local copy; file=${item.fileId}; chatId=${item.chatId}, " +
+                "messageId=${item.messageId}; name=${local.name}"
+        )
+        context.startActivity(PlayerActivity.intentForLocal(context, local.uri, item.title))
+    }
+
+    /**
      * Starts streaming [item] (the previous video's file is deleted), remembers it as the one playing, and says where it
      * resumes. Returns the stream's URL and the position to start at, or null when the item has no file.
      * [height] is the video's height in pixels (0 when unknown), recorded with the stream start so a log can say
@@ -295,6 +405,7 @@ object Player {
             .setClassName(MPV, "$MPV.MPVActivity")
             .putExtra("title", title)
             .apply { if (resumeMs > 0) putExtra("position", resumeMs.toInt()) }
+            .grantReadIfContent()
     }
 
     /**
@@ -329,6 +440,15 @@ object Player {
             .setPackage(VLC)
             .putExtra("title", title)
             .apply { if (resumeMs > 0) putExtra("position", resumeMs.toInt()) }
+            .grantReadIfContent()
+    }
+
+    /**
+     * A downloaded copy is a content URI: the player opening it needs a read grant, or it
+     * cannot read a file another app owns. An http stream URL needs no grant.
+     */
+    private fun Intent.grantReadIfContent(): Intent = apply {
+        if (data?.scheme == "content") addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
     /** mpv is installed and its player screen can be opened (not only the package present). */
