@@ -75,9 +75,11 @@ Notes for coding agents working on VueGram TV. People should start with `README.
   http://mpv-android.github.io/mpv-android/intent.html — VLC (`org.videolan.vlc`) is the second fallback for
   4K when mpv is not installed (mpv is not on Google Play for the TV, VLC is): it is started with
   `startActivity`, not launched for a result, because it reports no position when it closes, so the pending
-  resume entry is left alone instead of being cleared as "gave up". The long-press menu offers each external
-  player only when installed (`Player.externalPlayers`, mpv first, then VLC); the manual VLC choice
-  (`Player.play(useVlc = true)`) goes through the same `startActivity` path.
+  resume entry is left alone instead of being cleared as "gave up". The long-press menu offers mpv only when
+  installed, but VLC always (`Player.externalPlayers`, mpv first, then VLC): VLC is on Google Play, so a tap
+  without it installed opens its store page (`Player.vlcStoreIntent`, Play Store app or the web page) instead
+  of playing; the manual VLC choice (`Player.play(useVlc = true)`) goes through the same `startActivity`
+  path when VLC is installed.
 
 - **Updates stay verified.** An update is installed only when its SHA-256 matches the release's `.apk.sha256` and its
   signing certificate equals the installed app's. Don't loosen either check, and never commit the release key,

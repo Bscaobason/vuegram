@@ -89,6 +89,7 @@
     <string name="close_player">Đóng</string>
     <string name="player_opening_mpv">Đang mở video này bằng mpv…</string>
     <string name="player_opening_vlc">Đang mở video này bằng VLC…</string>
+    <string name="player_vlc_not_installed">Chưa cài VLC — đang mở Google Play để cài</string>
     <string name="no_mpv">mpv chưa được cài: phát ở đây thay thế</string>
     <string name="player_4k_no_external">Video 4K: cài mpv hoặc VLC để xem mượt nhất</string>
     <string name="menu_remove">Xóa khỏi Xem tiếp</string>

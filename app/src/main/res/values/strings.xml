@@ -91,6 +91,7 @@
     <string name="close_player">Close</string>
     <string name="player_opening_mpv">Opening this video in mpv…</string>
     <string name="player_opening_vlc">Opening this video in VLC…</string>
+    <string name="player_vlc_not_installed">VLC is not installed — opening Google Play to install it</string>
     <string name="no_mpv">mpv is not installed: playing it here instead</string>
     <string name="player_4k_no_external">4K video: install mpv or VLC for smooth playback</string>
     <string name="menu_remove">Remove from Continue watching</string>

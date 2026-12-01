@@ -103,34 +103,28 @@ class PlayRouteTest {
     }
 
     @Test
-    fun menuOffersBothPlayersWhenBothInstalled() {
+    fun menuOffersBothPlayersWhenMpvInstalled() {
         assertEquals(
             listOf(Player.ExternalPlayer.Mpv, Player.ExternalPlayer.Vlc),
-            Player.externalPlayers(mpvInstalled = true, vlcInstalled = true)
+            Player.externalPlayers(mpvInstalled = true)
         )
     }
 
     @Test
-    fun menuOffersOnlyMpvWhenVlcMissing() {
-        assertEquals(
-            listOf(Player.ExternalPlayer.Mpv),
-            Player.externalPlayers(mpvInstalled = true, vlcInstalled = false)
-        )
-    }
-
-    @Test
-    fun menuOffersOnlyVlcWhenMpvMissing() {
+    fun menuAlwaysOffersVlcEvenWhenMpvMissing() {
         assertEquals(
             listOf(Player.ExternalPlayer.Vlc),
-            Player.externalPlayers(mpvInstalled = false, vlcInstalled = true)
+            Player.externalPlayers(mpvInstalled = false)
         )
     }
 
     @Test
-    fun menuOffersNeitherWhenNeitherInstalled() {
-        assertEquals(
-            emptyList<Player.ExternalPlayer>(),
-            Player.externalPlayers(mpvInstalled = false, vlcInstalled = false)
-        )
+    fun vlcTapPlaysWhenVlcInstalled() {
+        assertEquals(Player.VlcAction.Play, Player.vlcAction(vlcInstalled = true))
+    }
+
+    @Test
+    fun vlcTapInstallsWhenVlcMissing() {
+        assertEquals(Player.VlcAction.Install, Player.vlcAction(vlcInstalled = false))
     }
 }

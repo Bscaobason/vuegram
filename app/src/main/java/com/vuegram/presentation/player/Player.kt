@@ -130,18 +130,39 @@ object Player {
     fun shouldResumeBuiltIn(mpvPlayed: Boolean, hasPlayed: Boolean): Boolean = !mpvPlayed && !hasPlayed
 
     /**
-     * The external players the long-press menu offers, in order: mpv first, then VLC — each only when
-     * installed, so the menu never offers a player that is not there.
+     * The external players the long-press menu offers, in order: mpv first, then VLC. mpv is
+     * offered only when installed — it is not on Google Play for the TV, so there is nowhere
+     * to send a viewer to install it. VLC is always offered: it is on Google Play, so a tap
+     * without it installed opens its store page instead of playing (see [vlcAction]).
      */
-    fun externalPlayers(mpvInstalled: Boolean, vlcInstalled: Boolean): List<ExternalPlayer> =
+    fun externalPlayers(mpvInstalled: Boolean): List<ExternalPlayer> =
         buildList {
             if (mpvInstalled) add(ExternalPlayer.Mpv)
-            if (vlcInstalled) add(ExternalPlayer.Vlc)
+            add(ExternalPlayer.Vlc)
         }
+
+    /** What an explicit "play in VLC" tap does. */
+    enum class VlcAction { Play, Install }
+
+    /**
+     * Play when VLC is installed; open its Play Store page when it is not, so the viewer can
+     * install it. Only an explicit tap takes the install path — the automatic 4K fallback
+     * never does, it falls through to the built-in player, as before.
+     */
+    fun vlcAction(vlcInstalled: Boolean): VlcAction =
+        if (vlcInstalled) VlcAction.Play else VlcAction.Install
+
+    /** VLC on Google Play: the Play Store app when there is one, else the web page. */
+    fun vlcStoreIntent(context: Context): Intent {
+        val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$VLC"))
+        if (market.resolveActivity(context.packageManager) != null) return market
+        return Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$VLC"))
+    }
 
     /**
      * [fromStart] ignores the saved position; [useMpv] opens mpv instead of the built-in player;
-     * [useVlc] opens VLC instead of the built-in player. [launcher] receives mpv's result (MpvHost.playerLauncher).
+     * [useVlc] opens VLC instead of the built-in player, or its Play Store page when VLC is not
+     * installed (the menu always offers VLC). [launcher] receives mpv's result (MpvHost.playerLauncher).
      */
     fun play(
         context: Context,
@@ -168,6 +189,17 @@ object Player {
         lastPlayAt = now
         val height = item.videoHeight
         EventLog.event("play tap; file=${item.fileId}; chatId=${item.chatId}, messageId=${item.messageId}; useMpv=$useMpv; useVlc=$useVlc; height=$height")
+        if (useVlc && vlcAction(hasVlc(context)) == VlcAction.Install) {
+            // The menu always offers VLC, so this tap is a request to install it — not a
+            // request to play here instead. Nothing is played and no stream is started.
+            EventLog.event(
+                "VLC is not installed, opening its Play Store page; file=${item.fileId}; " +
+                    "chatId=${item.chatId}, messageId=${item.messageId}"
+            )
+            Toast.makeText(context, R.string.player_vlc_not_installed, Toast.LENGTH_LONG).show()
+            context.startActivity(vlcStoreIntent(context))
+            return
+        }
         // A copy already downloaded for offline viewing plays instead of the stream: the
         // downloaded videos are the ones the stream struggles with (1.4.3: heavy videos still
         // close the built-in player, while the downloaded copy plays). No stream is started.
