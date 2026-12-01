@@ -18,6 +18,14 @@ import org.drinkless.tdlib.TdApi
  * itself runs outside the map lock, so a waiter can never deadlock the issuer.
  */
 class DownloadCoordinator(
+    /**
+     * Test-only hook: called when a call joins an in-flight download as a waiter,
+     * right after it has registered and before it starts waiting. Null in
+     * production, where the coordinator's behaviour is unchanged. It is the first
+     * parameter so the trailing lambda at the production call site still binds
+     * to [download].
+     */
+    private val onWaiterRegistered: ((fileId: Int) -> Unit)? = null,
     /** Issues one DownloadFile and blocks until it finishes; returns its result. */
     private val download: (fileId: Int, priority: Int, offset: Long, limit: Long) -> TdApi.Object?
 ) {
@@ -67,6 +75,7 @@ class DownloadCoordinator(
             }
         }
         if (!mine) {
+            onWaiterRegistered?.invoke(fileId)
             if (!flight.done.await(timeoutSeconds, TimeUnit.SECONDS)) {
                 throw IOException("TDLib did not answer in time")
             }

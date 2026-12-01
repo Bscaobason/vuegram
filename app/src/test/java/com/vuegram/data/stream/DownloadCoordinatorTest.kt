@@ -1,6 +1,7 @@
 package com.vuegram.data.stream
 
 import java.io.IOException
+import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -19,27 +20,38 @@ class DownloadCoordinatorTest {
         calls: AtomicInteger,
         started: CountDownLatch? = null,
         release: CountDownLatch? = null,
-        failWith: IOException? = null
-    ) = DownloadCoordinator { _, _, _, _ ->
-        calls.incrementAndGet()
-        started?.countDown()
-        if (release != null) assertTrue(release.await(10, TimeUnit.SECONDS))
-        failWith?.let { throw it }
-        TdApi.Ok()
-    }
+        failWith: IOException? = null,
+        waiterRegistered: CountDownLatch? = null
+    ) = DownloadCoordinator(
+        onWaiterRegistered = { _: Int -> waiterRegistered?.countDown() },
+        download = { _, _, _, _ ->
+            calls.incrementAndGet()
+            started?.countDown()
+            if (release != null) assertTrue(release.await(10, TimeUnit.SECONDS))
+            failWith?.let { throw it }
+            TdApi.Ok()
+        }
+    )
 
     @Test
     fun `a second download for the same file waits instead of starting another`() {
         val calls = AtomicInteger(0)
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)
-        val coordinator = coordinator(calls, started, release)
+        val waiterRegistered = CountDownLatch(1)
+        val coordinator = coordinator(calls, started, release, waiterRegistered = waiterRegistered)
         val pool = Executors.newFixedThreadPool(2)
         try {
-            val first = pool.submit { coordinator.download(7, 32, 0, 512, 30) }
+            // Explicit Callable: a bare `pool.submit { ... }` lambda resolved to
+            // submit(Runnable) on this toolchain, so Future.get() returned null
+            // and `null is Own` failed every concurrent test at once.
+            val first = pool.submit(Callable { coordinator.download(7, 32, 0, 512, 30) })
             assertTrue(started.await(10, TimeUnit.SECONDS))
-            val second = pool.submit { coordinator.download(7, 32, 512, 512, 30) }
-            Thread.sleep(300)
+            val second = pool.submit(Callable { coordinator.download(7, 32, 512, 512, 30) })
+            // Wait until the second call has registered as a waiter instead of
+            // sleeping: if it ran after the first download finished, it would
+            // become a second issuer, so registration must be observed first.
+            assertTrue(waiterRegistered.await(10, TimeUnit.SECONDS))
             assertEquals("the waiter must not start a second download", 1, calls.get())
             release.countDown()
             assertTrue(first.get(10, TimeUnit.SECONDS) is DownloadCoordinator.Outcome.Own)
@@ -58,8 +70,8 @@ class DownloadCoordinatorTest {
         val coordinator = coordinator(calls, started, release)
         val pool = Executors.newFixedThreadPool(2)
         try {
-            val first = pool.submit { coordinator.download(7, 32, 0, 512, 30) }
-            val second = pool.submit { coordinator.download(8, 32, 0, 512, 30) }
+            val first = pool.submit(Callable { coordinator.download(7, 32, 0, 512, 30) })
+            val second = pool.submit(Callable { coordinator.download(8, 32, 0, 512, 30) })
             assertTrue(started.await(10, TimeUnit.SECONDS))
             assertEquals(2, calls.get())
             release.countDown()
@@ -84,13 +96,14 @@ class DownloadCoordinatorTest {
         val calls = AtomicInteger(0)
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)
-        val coordinator = coordinator(calls, started, release, IOException("download failed: gone"))
+        val waiterRegistered = CountDownLatch(1)
+        val coordinator = coordinator(calls, started, release, IOException("download failed: gone"), waiterRegistered)
         val pool = Executors.newFixedThreadPool(2)
         try {
-            val first = pool.submit { coordinator.download(7, 32, 0, 512, 30) }
+            val first = pool.submit(Callable { coordinator.download(7, 32, 0, 512, 30) })
             assertTrue(started.await(10, TimeUnit.SECONDS))
-            val second = pool.submit { coordinator.download(7, 32, 512, 512, 30) }
-            Thread.sleep(300)
+            val second = pool.submit(Callable { coordinator.download(7, 32, 512, 512, 30) })
+            assertTrue(waiterRegistered.await(10, TimeUnit.SECONDS))
             release.countDown()
             try {
                 first.get(10, TimeUnit.SECONDS)
@@ -109,11 +122,11 @@ class DownloadCoordinatorTest {
     fun `a failed download does not poison the next one for the same file`() {
         val calls = AtomicInteger(0)
         val failNext = AtomicBoolean(true)
-        val coordinator = DownloadCoordinator { _, _, _, _ ->
+        val coordinator = DownloadCoordinator(download = { _, _, _, _ ->
             calls.incrementAndGet()
             if (failNext.getAndSet(false)) throw IOException("download failed: gone")
             TdApi.Ok()
-        }
+        })
         try {
             coordinator.download(7, 32, 0, 512, 30)
             fail("the first download must throw")
