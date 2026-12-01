@@ -10,9 +10,10 @@
     <!-- Only to tell whether the connection is metered, so updates aren't downloaded on a capped plan without asking. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- Android 11+ hides other apps unless declared: without this VueGram cannot see mpv (the fallback player). -->
+    <!-- Android 11+ hides other apps unless declared: without this VueGram cannot see mpv or VLC (the fallback players). -->
     <queries>
         <package android:name="is.xyz.mpv" />
+        <package android:name="org.videolan.vlc" />
         <!-- Voice search: the TV's speech recognizer, which Android 11+ hides unless declared. -->
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />

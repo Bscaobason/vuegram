@@ -79,7 +79,9 @@ Notes for coding agents working on VueGram TV. People should start with `README.
   installed, but VLC always (`Player.externalPlayers`, mpv first, then VLC): VLC is on Google Play, so a tap
   without it installed opens its store page (`Player.vlcStoreIntent`, Play Store app or the web page) instead
   of playing; the manual VLC choice (`Player.play(useVlc = true)`) goes through the same `startActivity`
-  path when VLC is installed.
+  path when VLC is installed. Both packages must be declared in the manifest `<queries>`: Android 11+
+  hides undeclared packages, so `hasMpv`/`hasVlc` (`resolveActivity`) would always return false — 1.4.5:
+  VLC was missing from `<queries>`, so the app reported VLC as not installed even when it was.
 
 - **Updates stay verified.** An update is installed only when its SHA-256 matches the release's `.apk.sha256` and its
   signing certificate equals the installed app's. Don't loosen either check, and never commit the release key,
@@ -88,7 +90,7 @@ Notes for coding agents working on VueGram TV. People should start with `README.
 ## Two apps
 
 VueGram TV and VueGram (phone) are two installs from one codebase (Gradle product flavors, dimension `device`,
-`appVersion` 1.4.4): the TV keeps applicationId `com.basoncao.vuegramtv`, the phone is `com.basoncao.vuegram`,
+`appVersion` 1.4.5): the TV keeps applicationId `com.basoncao.vuegramtv`, the phone is `com.basoncao.vuegram`,
 so each updates in place and a problem in one never ships in the other. Both are signed with the same release
 key; each flavor's in-app updater only picks its own files from a release (`UPDATE_ASSET_PREFIX`: `vuegram-tv`
 for the TV, `vuegram` for the phone; `Updates.chooseApk` takes the prefix, and `scripts/release.sh` publishes
