@@ -86,7 +86,7 @@ Notes for coding agents working on VueGram TV. People should start with `README.
 ## Two apps
 
 VueGram TV and VueGram (phone) are two installs from one codebase (Gradle product flavors, dimension `device`,
-`appVersion` 1.4.3): the TV keeps applicationId `com.basoncao.vuegramtv`, the phone is `com.basoncao.vuegram`,
+`appVersion` 1.4.4): the TV keeps applicationId `com.basoncao.vuegramtv`, the phone is `com.basoncao.vuegram`,
 so each updates in place and a problem in one never ships in the other. Both are signed with the same release
 key; each flavor's in-app updater only picks its own files from a release (`UPDATE_ASSET_PREFIX`: `vuegram-tv`
 for the TV, `vuegram` for the phone; `Updates.chooseApk` takes the prefix, and `scripts/release.sh` publishes
@@ -164,6 +164,16 @@ the phone screens, and never put touch-only behaviour in the TV screens — each
   yet — its title and progress show in the note above the list (from `VideoDownload.current`, polled twice a second),
   and it appears when it finishes. A chat recreated mid-download re-attaches its progress dialog the same way the TV
   chat does (`reattachDownload`).
+- **Prefer the downloaded copy (1.4.4).** A tap on a video already downloaded for offline viewing opens the
+  exported copy instead of streaming, in the same player the route would have used (`Player.play` checks first):
+  the built-in player opens it by its content URI (`intentForLocal`, as the Downloads screens do), and a 4K video
+  or a manual mpv/VLC choice hands the local file to that player instead of the loopback stream URL (with a read
+  grant for the content URI). No stream is started, and no resume point or history entry is recorded, as for a
+  copy opened from Downloads. The match is the exported file's name (`VideoDownload.fileNameFor`: title +
+  message id) with the size Telegram reported when it is known (`DownloadedFiles.isCompleteCopy`, kept pure with
+  its unit test) — a download still running has no exported row yet, and a row still copying, empty, or of a
+  different size never matches, so a tap then streams as before instead of opening the wrong file. The event log
+  says which source a tap opened ("playing local copy" vs "stream started").
 - **Onboarding on the phone.** `PhoneOnboardingFragment` is a new login screen for the phone, not the TV's
   `OnboardingFragment` reused: the TV's layout is a wide two-column screen (a big QR code with the instructions
   beside it), which squeezes into a column a word wide on a narrow phone. The phone's is one column that scrolls
