@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.vuegram.R
 import com.vuegram.core.AppLanguage
+import com.vuegram.data.diagnostics.EventLog
 import com.vuegram.data.diagnostics.SessionMarker
 import com.vuegram.data.stream.TdStreamServer
 import com.vuegram.data.login.Login
@@ -34,6 +35,10 @@ class MainActivity : FragmentActivity(), MpvHost {
     /** Opens mpv and records where it stopped when it closes. */
     override val playerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         Player.onResult(result)
+        // mpv is done: the stream it was playing is over, so release it here — onResume
+        // skipped the release while mpv was open (below).
+        Player.clearExternal()
+        TdStreamServer.release(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,8 +98,18 @@ class MainActivity : FragmentActivity(), MpvHost {
 
     override fun onResume() {
         super.onResume()
-        // Back from the player: the stream is over, so its downloaded parts go.
-        TdStreamServer.release(this)
+        // Back from the player: the stream is over, so its downloaded parts go — unless an
+        // external player is still playing it. mpv reports back through playerLauncher, so the
+        // release waits for its callback; releasing here would kill the stream mpv is playing
+        // (1.4.2: the loopback server answered 404 while the player was still buffering, because
+        // this resume had already released it). VLC has no callback, so its return releases here.
+        when (Player.externalKind) {
+            Player.ExternalKind.Mpv -> EventLog.event("resumed while mpv is playing; stream kept for mpv")
+            else -> {
+                Player.clearExternal()
+                TdStreamServer.release(this)
+            }
+        }
     }
 
     fun showLibrary() {

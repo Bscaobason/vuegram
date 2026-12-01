@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import com.vuegram.R
+import com.vuegram.data.diagnostics.EventLog
 
 /**
  * Keeps VueGram's process (and so TdStreamServer) alive while the external player has the screen: on a TV low on
@@ -29,6 +30,14 @@ class StreamKeepAliveService : Service() {
     override fun onCreate() {
         super.onCreate()
         goForeground()
+    }
+
+    override fun onDestroy() {
+        if (isForeground) {
+            isForeground = false
+            EventLog.event("keep-alive service stopped")
+        }
+        super.onDestroy()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -64,15 +73,33 @@ class StreamKeepAliveService : Service() {
             } else {
                 startForeground(ID, notification)
             }
+            // Only the first time: onStartCommand calls this again, and the log should say
+            // once that the service made it to the foreground. A hand-off that dies with no
+            // such line after "opening in mpv" means the service never got there — the
+            // foreground window is the prime suspect then, not the player.
+            if (!isForeground) {
+                isForeground = true
+                EventLog.event("keep-alive service foreground")
+            }
         } catch (e: Exception) {
             // Nothing else can be done here, but never let it take the app down with it.
             Log.e("TdStream", "could not start the keep-alive service in the foreground", e)
+            EventLog.event("keep-alive service could not go foreground: ${e.javaClass.simpleName}")
         }
     }
 
     companion object {
         private const val CHANNEL = "stream"
         private const val ID = 1
+
+        /**
+         * Whether the service has reached the foreground: the hand-off records this when it
+         * launches an external player, so the next log shows whether the service was actually
+         * protecting the process while mpv or VLC had the screen.
+         */
+        @Volatile
+        var isForeground = false
+            private set
 
         fun start(context: Context) {
             try {

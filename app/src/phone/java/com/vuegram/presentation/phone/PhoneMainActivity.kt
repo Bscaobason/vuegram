@@ -23,6 +23,7 @@ import com.vuegram.R
 import com.vuegram.app.BackHandler
 import com.vuegram.app.shouldDropSavedState
 import com.vuegram.core.AppLanguage
+import com.vuegram.data.diagnostics.EventLog
 import com.vuegram.data.diagnostics.SessionMarker
 import com.vuegram.data.login.Login
 import com.vuegram.data.stream.TdStreamServer
@@ -47,6 +48,10 @@ class PhoneMainActivity : FragmentActivity(), MpvHost, PhoneHost {
     /** Opens mpv and records where it stopped when it closes. */
     override val playerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         Player.onResult(result)
+        // mpv is done: the stream it was playing is over, so release it here — onResume
+        // skipped the release while mpv was open (below).
+        Player.clearExternal()
+        TdStreamServer.release(this)
     }
 
     /** Set when [onCreate] dropped the saved screens; the old window's saved focus then goes too. */
@@ -142,8 +147,18 @@ class PhoneMainActivity : FragmentActivity(), MpvHost, PhoneHost {
 
     override fun onResume() {
         super.onResume()
-        // Back from the player: the stream is over, so its downloaded parts go.
-        TdStreamServer.release(this)
+        // Back from the player: the stream is over, so its downloaded parts go — unless an
+        // external player is still playing it. mpv reports back through playerLauncher, so the
+        // release waits for its callback; releasing here would kill the stream mpv is playing
+        // (1.4.2: the loopback server answered 404 while the player was still buffering, because
+        // this resume had already released it). VLC has no callback, so its return releases here.
+        when (Player.externalKind) {
+            Player.ExternalKind.Mpv -> EventLog.event("resumed while mpv is playing; stream kept for mpv")
+            else -> {
+                Player.clearExternal()
+                TdStreamServer.release(this)
+            }
+        }
     }
 
     private enum class Tab { LIBRARY, DOWNLOADS, SETTINGS }
