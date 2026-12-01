@@ -82,6 +82,15 @@ object TdStreamServer {
 
     private var server: ServerSocket? = null
     private val readLock = Any()
+    /**
+     * One DownloadFile in flight per file, for streamed video: a player read and a
+     * prefetch for the same video share the running download instead of starting a
+     * competing one (TDLib cancels the earlier download when a second one starts,
+     * 1.4.2). Every DownloadFile below goes through it — none may bypass it.
+     */
+    private val downloadCoordinator = DownloadCoordinator { fileId, priority, offset, limit ->
+        call(TdApi.DownloadFile(fileId, priority, offset, limit, true), DOWNLOAD_TIMEOUT_S)
+    }
     @Volatile private var cacheCleared = false
 
     /** Connection threads: a few, reused, with no queue; a connection that finds them all busy is closed. */
@@ -233,7 +242,7 @@ object TdStreamServer {
         prefetchPool.execute {
             if (fileId == currentFileId) return@execute
             try {
-                call(TdApi.DownloadFile(fileId, PREFETCH_PRIORITY, 0, PREFETCH_BYTES, true), DOWNLOAD_TIMEOUT_S)
+                downloadCoordinator.download(fileId, PREFETCH_PRIORITY, 0, PREFETCH_BYTES, DOWNLOAD_TIMEOUT_S)
             } catch (e: Exception) {
                 Log.d(TAG, "prefetch $fileId failed: ${e.message}")
             }
@@ -253,7 +262,7 @@ object TdStreamServer {
         prefetchPool.execute {
             if (fileId != currentFileId) return@execute
             try {
-                call(TdApi.DownloadFile(fileId, PRIORITY, offset, CHUNK, true), DOWNLOAD_TIMEOUT_S)
+                downloadCoordinator.download(fileId, PRIORITY, offset, CHUNK, DOWNLOAD_TIMEOUT_S)
             } catch (e: Exception) {
                 Log.d(TAG, "prefetch chunk $fileId@$offset failed: ${e.message}")
                 return@execute
@@ -471,12 +480,35 @@ object TdStreamServer {
         header.append("Content-Length: ${end - start + 1}\r\n")
         if (range != null) header.append("Content-Range: bytes $start-$end/$size\r\n")
         header.append("Connection: close\r\n\r\n")
-        out.write(header.toString().toByteArray())
         if (method == "HEAD") {
+            out.write(header.toString().toByteArray())
             out.flush()
             EventLog.event("stream file=$fileId range=$start-$end served=0B (HEAD); status=$status ua=$ua; lived=${elapsedMs()}ms")
             return
         }
+
+        // The first part is read before the headers go out: a first read that fails
+        // must not leave the player with a 206 and an empty body — it buffers forever
+        // with nothing to play and no player error. A failure here answers 503
+        // instead, which the player retries; with the download coordinator the retry
+        // finds the bytes instead of cancelling the download that has them.
+        val firstData: ByteArray
+        try {
+            firstData = readPart(fileId, start, minOf(FIRST_CHUNK, end - start + 1))
+        } catch (e: IOException) {
+            out.write("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+            out.flush()
+            EventLog.event("stream file=$fileId range=$start-$end served=0B before headers; status=503 ua=$ua; lived=${elapsedMs()}ms; reason=${e.message}")
+            return
+        }
+        if (firstData.isEmpty()) {
+            // readPart never returns empty; defensive, same 503 as a failed first read.
+            out.write("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+            out.flush()
+            EventLog.event("stream file=$fileId range=$start-$end served=0B before headers; status=503 ua=$ua; lived=${elapsedMs()}ms; reason=empty first part")
+            return
+        }
+        out.write(header.toString().toByteArray())
 
         // What the player actually got on this connection, for Send log: how long the first body
         // byte took, and how many bytes followed. Headers with no body bytes at all are the player
@@ -487,17 +519,17 @@ object TdStreamServer {
         var firstByteMs: Long? = null
         var readError: String? = null
         var pos = start
-        var first = true
         try {
+            firstByteMs = SystemClock.elapsedRealtime() - requestStartMs
+            out.write(firstData)
+            pos += firstData.size
+            bytesServed += firstData.size
             while (pos <= end && fileId == currentFileId) {
-                val want = if (first) FIRST_CHUNK else CHUNK
-                val data = readPart(fileId, pos, minOf(want, end - pos + 1))
+                val data = readPart(fileId, pos, minOf(CHUNK, end - pos + 1))
                 if (data.isEmpty()) break
-                if (firstByteMs == null) firstByteMs = SystemClock.elapsedRealtime() - requestStartMs
                 out.write(data)
                 pos += data.size
                 bytesServed += data.size
-                first = false
             }
             out.flush()
         } catch (e: IOException) {
@@ -530,9 +562,16 @@ object TdStreamServer {
         // still fails after a few seconds, not after a whole download timeout.
         for (attempt in 0..3) {
             if (fileId != currentFileId) throw IOException("the video was released")
-            val download = call(TdApi.DownloadFile(fileId, PRIORITY, offset, count, true), DOWNLOAD_TIMEOUT_S)
+            // Through the coordinator: a prefetch for this video may already have a
+            // download in flight, and a second DownloadFile would cancel it (and be
+            // cancelled by the next prefetch in turn). A Shared outcome means another
+            // download for this file finished — the bytes below are checked on disk,
+            // and a retry issues our own download if they are not there yet.
+            val outcome = downloadCoordinator.download(fileId, PRIORITY, offset, count, DOWNLOAD_TIMEOUT_S)
             if (fileId != currentFileId) throw IOException("the video was released")
-            if (download is TdApi.Error) throw IOException("download failed: ${download.message}")
+            if (outcome is DownloadCoordinator.Outcome.Own && outcome.result is TdApi.Error) {
+                throw IOException("download failed: ${outcome.result.message}")
+            }
             val part = call(TdApi.ReadFilePart(fileId, offset, count), 30)
             if (part is TdApi.Data && part.data.isNotEmpty()) {
                 lastServedOffset = offset + part.data.size
